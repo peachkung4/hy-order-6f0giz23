@@ -139,9 +139,9 @@ var CONFIG = {
 };
 /* ราคา (บาท) และป้ายสินค้าที่ส่งเข้าแชต — ห้ามแก้ป้าย (label) โดยไม่แก้ฝั่งบอทคู่กัน */
 var PRODUCTS = [
-  { k:'fest',   kind:'beer', label:'เขียว (Festbier)',        nick:'เขียว', en:'Festbier',      color:'#3D7A5A', case:1500, bottle:150 },
+  { k:'fest',   kind:'beer', label:'เขียว (Festbier)',        nick:'เขียว', en:'Festbier',      color:'#3D7A5A', case:1500, bottle:160 },
   { k:'ipa',    kind:'beer', label:'แดง (Chiangrai IPA)',    nick:'แดง',   en:'Chiangrai IPA', color:'#C45C4A', case:1800, bottle:180 },
-  { k:'blonde', kind:'beer', label:'เหลือง (Pineapple Blonde Ale)', nick:'เหลือง', en:'Blonde Ale',    color:'#D4A017', case:1700, bottle:170 },
+  { k:'blonde', kind:'beer', label:'เหลือง (Pineapple Blonde Ale)', nick:'เหลือง', en:'Blonde Ale',    color:'#D4A017', case:1700, bottle:180 },
   { k:'peach',  kind:'can',  label:'พีช (Apple Peach Cider)',  nick:'พีช',   en:'Peach Cider', color:'#E08A6A', can:150, pack6:720, pack12:1400 },
   { k:'mead',   kind:'can',  label:'น้ำผึ้ง (Longan Honey Mead)', nick:'น้ำผึ้ง', en:'Honey Mead', color:'#C4A35A', can:150, pack6:720, pack12:1400 }
 ];
@@ -218,8 +218,8 @@ $('cans').innerHTML = byKind('can').map(rowHtml).join('');
 
 function unitLabel(p, f) { return UNITS[p.kind].filter(function (u) { return u.f === f; })[0].t; }
 function priceHint(p) {
-  if (p.kind === 'beer') return 'ลัง ' + money(p.case) + ' · ขวด ' + money(p.bottle);
-  return 'แพ็ก 12 ' + money(p.pack12) + ' · แพ็ก 6 ' + money(p.pack6) + ' · กระป๋อง ' + money(p.can);
+  if (p.kind === 'beer') return 'ลัง ' + money(p.case);
+  return 'แพ็ก 12 ' + money(p.pack12) + ' · แพ็ก 6 ' + money(p.pack6);
 }
 
 function render() {
