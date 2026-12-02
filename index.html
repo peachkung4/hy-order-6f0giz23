@@ -81,6 +81,13 @@
   .sheet .btns { display:flex; gap:8px; }
   .sheet .btns button, .sheet .btns a { flex:1; text-align:center; text-decoration:none; font:inherit; font-weight:700; font-size:15px; padding:12px; border-radius:999px; border:1px solid var(--ink); background:#fff; color:var(--ink); cursor:pointer; }
   .sheet .btns .pri { background:var(--orange); border-color:var(--orange); color:#fff; }
+
+  .howto { margin:10px 12px 2px; background:var(--white); border:1px solid var(--rule);
+    border-radius:12px; padding:10px 12px 8px; }
+  .howto b { display:block; font-size:13px; font-weight:700; margin:0 0 4px; }
+  .howto ol { margin:0; padding-left:1.25em; }
+  .howto li { font-size:13px; color:var(--grey); margin:0 0 3px; line-height:1.4; }
+  .howto li:last-child { margin-bottom:0; }
   .toast { position:fixed; left:50%; top:16px; transform:translateX(-50%); background:var(--ink); color:#fff; padding:10px 14px; border-radius:10px; font-size:14px; z-index:60; display:none; max-width:90%; }
 </style>
 </head>
@@ -90,6 +97,15 @@
 <!-- หน้า 1: เลือกสินค้า -->
 <section class="screen on" id="s1">
   <header class="top"><h1>สั่งของ</h1><span class="sp"></span><span class="brand">HOPSYARD</span></header>
+  <div class="howto" id="howto">
+    <b>วิธีสั่ง</b>
+    <ol>
+      <li>เลือกสินค้ากับจำนวนเป็นลังหรือแพ็ก ถ้าสั่งคละเลือกเป็นขวดได้ค่ะ</li>
+      <li>กด «สั่งของ» แล้วกรอกชื่อ ที่อยู่ เบอร์โทร และวันที่อยากได้ค่ะ</li>
+      <li>กด «ส่งออเดอร์» ใบสั่งจะส่งเข้าแชตนี้ค่ะ</li>
+      <li>บอทจะตอบยอดที่ต้องโอน จากนั้นส่งสลิปผ่านเมนู «แจ้งสลิป» ค่ะ</li>
+    </ol>
+  </div>
   <div class="grp">เบียร์</div>
   <div id="beers"></div>
   <div class="grp">ไซเดอร์ และมี้ด</div>
@@ -135,9 +151,10 @@ var CONFIG = {
   LIFF_ID: '2012918906-ojS78DT9',   // ได้จาก LINE Developers > LINE Login channel > LIFF
   OA_BASIC_ID: '@337rtcem',       // ใช้เป็นทางสำรองเมื่อเปิดนอกแอป LINE (ปุ่มเปิดแชต)
   DELIVERY: 100,
-  PRICES_AS_OF: '2026-12-02'     // ตัวเลขในฟอร์มเป็นยอดประมาณการ ยอดจริงคิดโดยร้าน
+  PRICES_AS_OF: '2026-12-02'     // อัปเดตวันนี้เมื่อแก้ราคา บอทคิดยอดจริงจากชีตเสมอ ตัวเลขในฟอร์มเป็นแค่ยอดประมาณการ
 };
-/* ราคา (บาท) และป้ายสินค้าที่ส่งเข้าแชต — ห้ามแก้ป้าย (label) โดยไม่แก้ฝั่งบอทคู่กัน */
+/* ราคา (บาท) ตรงกับแท็บราคาขายและ BOTTLE_PRICES ใน Code.gs
+   label = ข้อความที่ส่งเข้าแชต ต้องตรงกับ FORM_PRODUCTS_ ใน FormOrder.gs ทุกตัวอักษร */
 var PRODUCTS = [
   { k:'fest',   kind:'beer', label:'เขียว (Festbier)',        nick:'เขียว', en:'Festbier',      color:'#3D7A5A', case:1500, bottle:160 },
   { k:'ipa',    kind:'beer', label:'แดง (Chiangrai IPA)',    nick:'แดง',   en:'Chiangrai IPA', color:'#C45C4A', case:1800, bottle:180 },
