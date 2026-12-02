@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="format-detection" content="telephone=no">
+<title>สั่งของ — HOPSYARD</title>
+<style>
+  :root { --orange:#F74B08; --ink:#111111; --grey:#6B6B6B; --soft:#9A9A9A; --rule:#E5E5E5; --paper:#F6F3EF; --white:#fff; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; padding:0; background:var(--paper); color:var(--ink);
+    font-family:"Sarabun","Noto Sans Thai",-apple-system,"Segoe UI",sans-serif; font-size:16px; line-height:1.35; }
+  body { width:100%; max-width:480px; margin:0 auto; min-height:100vh; min-height:100dvh; position:relative; }
+  .accent { height:4px; background:var(--orange); }
+  .screen { display:none; min-height:calc(100vh - 4px); min-height:calc(100dvh - 4px); padding-bottom:84px; }
+  .screen.on { display:block; }
+
+  header.top { background:var(--white); padding:10px 16px 10px; border-bottom:1px solid var(--rule);
+    display:flex; align-items:center; gap:10px; }
+  header.top .brand { font-size:11px; font-weight:700; letter-spacing:.14em; color:var(--grey); }
+  header.top h1 { margin:0; font-size:22px; font-weight:700; letter-spacing:-.01em; }
+  header.top .back { border:0; background:none; font-size:26px; line-height:1; padding:0 6px 2px 0; cursor:pointer; color:var(--ink); }
+  header.top .sp { flex:1; }
+
+  .grp { font-size:11px; font-weight:700; letter-spacing:.08em; color:var(--grey); margin:12px 16px 6px; }
+
+  .row { background:var(--white); border:1px solid var(--rule); border-radius:12px; margin:0 12px 8px; padding:10px 12px 8px;
+    display:grid; grid-template-columns:minmax(0,1fr) auto auto; column-gap:8px; align-items:center; }
+  .nm { min-width:0; display:flex; align-items:center; gap:8px; }
+  .dot { width:10px; height:10px; border-radius:50%; flex:0 0 10px; }
+  .nm b { font-size:17px; display:block; line-height:1.15; }
+  .nm > div { min-width:0; }
+  .nm small { font-size:11px; color:var(--grey); display:block; line-height:1.2; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .tg { display:flex; background:#F1EEEA; border-radius:999px; padding:2px; }
+  .tg button { border:0; background:transparent; font:inherit; font-size:12px; font-weight:600; color:var(--grey);
+    padding:5px 8px; border-radius:999px; cursor:pointer; white-space:nowrap; }
+  .tg button.on { background:var(--ink); color:#fff; }
+  .st { display:flex; align-items:center; border:1px solid var(--rule); border-radius:999px; height:38px; background:#FAFAFA; }
+  .st button { width:36px; height:36px; border:0; background:transparent; font-size:20px; line-height:1; padding:0; cursor:pointer; color:var(--ink); }
+  .st button:disabled { color:#C8C8C8; cursor:default; }
+  .st input { width:34px; border:0; background:transparent; text-align:center; font:inherit; font-weight:700; font-size:16px; padding:0; color:var(--ink); -moz-appearance:textfield; }
+  .st input::-webkit-outer-spin-button,.st input::-webkit-inner-spin-button { -webkit-appearance:none; margin:0; }
+  .sub { grid-column:1 / -1; margin-top:6px; font-size:11.5px; color:var(--soft); min-height:15px; }
+  .sub.has { color:var(--ink); font-weight:600; }
+
+  .one { margin:6px 16px 0; font-size:12.5px; color:var(--grey); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .one b { color:var(--ink); }
+
+  .bar { position:fixed; left:50%; transform:translateX(-50%); bottom:0; width:100%; max-width:480px; background:var(--white);
+    border-top:1px solid var(--rule); padding:10px 14px calc(10px + env(safe-area-inset-bottom)); display:flex; align-items:center; gap:12px; z-index:20; }
+  .bar .tot .k { font-size:11px; color:var(--grey); }
+  .bar .tot .v { font-size:22px; font-weight:700; letter-spacing:-.03em; line-height:1.1; }
+  .bar .go { margin-left:auto; flex:1 1 auto; max-width:190px; background:var(--orange); color:#fff; border:0; font:inherit; font-weight:700; font-size:18px;
+    height:50px; border-radius:999px; cursor:pointer; }
+  .bar .go:disabled { background:#D8D8D8; color:#888; cursor:default; }
+
+  .recap { background:var(--white); margin:12px 12px 0; border:1px solid var(--rule); border-radius:12px; padding:10px 12px; display:flex; gap:10px; align-items:center; }
+  .recap .t { flex:1; min-width:0; font-size:13px; color:var(--grey); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .recap .t b { color:var(--ink); }
+  .recap .a { font-weight:700; font-size:17px; white-space:nowrap; }
+  .recap .edit { border:0; background:none; color:var(--orange); font:inherit; font-weight:600; font-size:13px; cursor:pointer; padding:0; }
+
+  form#f { margin:12px 12px 0; background:var(--white); border:1px solid var(--rule); border-radius:12px; padding:14px 14px 4px; }
+  label.field { display:block; margin:0 0 12px; }
+  label.field span { display:block; font-size:12px; font-weight:600; color:var(--grey); margin-bottom:5px; }
+  label.field em { font-style:normal; font-weight:400; color:var(--soft); }
+  input[type=text],input[type=tel],input[type=date],textarea { width:100%; border:1px solid var(--rule); border-radius:10px; padding:11px 12px;
+    font:inherit; font-size:16px; color:var(--ink); background:#fff; }
+  textarea { min-height:84px; resize:none; }
+  input:focus,textarea:focus { outline:2px solid var(--orange); outline-offset:1px; border-color:var(--orange); }
+  .bad input,.bad textarea { border-color:#C62828; }
+  .err { color:#C62828; font-size:12px; margin-top:4px; display:none; }
+  .bad .err { display:block; }
+
+  .sheet { position:fixed; inset:0; background:rgba(0,0,0,.45); display:none; z-index:50; align-items:flex-end; justify-content:center; }
+  .sheet.on { display:flex; }
+  .sheet .box { background:#fff; width:100%; max-width:480px; border-radius:16px 16px 0 0; padding:16px 16px calc(16px + env(safe-area-inset-bottom)); max-height:85vh; overflow:auto; }
+  .sheet h2 { margin:0 0 4px; font-size:18px; }
+  .sheet p { margin:0 0 10px; font-size:13px; color:var(--grey); }
+  .sheet pre { background:var(--paper); border-radius:10px; padding:12px; font:inherit; font-size:13px; white-space:pre-wrap; word-break:break-word; margin:0 0 12px; }
+  .sheet .btns { display:flex; gap:8px; }
+  .sheet .btns button, .sheet .btns a { flex:1; text-align:center; text-decoration:none; font:inherit; font-weight:700; font-size:15px; padding:12px; border-radius:999px; border:1px solid var(--ink); background:#fff; color:var(--ink); cursor:pointer; }
+  .sheet .btns .pri { background:var(--orange); border-color:var(--orange); color:#fff; }
+  .toast { position:fixed; left:50%; top:16px; transform:translateX(-50%); background:var(--ink); color:#fff; padding:10px 14px; border-radius:10px; font-size:14px; z-index:60; display:none; max-width:90%; }
+</style>
+</head>
+<body>
+<div class="accent"></div>
+
+<!-- หน้า 1: เลือกสินค้า -->
+<section class="screen on" id="s1">
+  <header class="top"><h1>สั่งของ</h1><span class="sp"></span><span class="brand">HOPSYARD</span></header>
+  <div class="grp">เบียร์</div>
+  <div id="beers"></div>
+  <div class="grp">ไซเดอร์ และมี้ด</div>
+  <div id="cans"></div>
+  <div class="one" id="one"></div>
+  <div class="bar">
+    <div class="tot"><div class="k" id="k1">ยังไม่ได้เลือก</div><div class="v" id="v1">0 บาท</div></div>
+    <button type="button" class="go" id="go1" disabled>สั่งของ</button>
+  </div>
+</section>
+
+<!-- หน้า 2: ที่อยู่ -->
+<section class="screen" id="s2">
+  <header class="top"><button type="button" class="back" id="back" aria-label="กลับไปแก้รายการ">‹</button><h1>ที่อยู่จัดส่ง</h1><span class="sp"></span><span class="brand">HOPSYARD</span></header>
+  <div class="recap"><div class="t" id="recapT"></div><div class="a" id="recapA"></div><button type="button" class="edit" id="edit">แก้</button></div>
+  <form id="f" novalidate>
+    <label class="field" id="fn"><span>ชื่อผู้รับ หรือชื่อร้าน</span>
+      <input type="text" id="name" autocomplete="name" placeholder="เช่น ร้านตัวอย่าง"><div class="err">ใส่ชื่อด้วยค่ะ</div></label>
+    <label class="field" id="fp"><span>เบอร์โทร</span>
+      <input type="tel" id="phone" inputmode="tel" autocomplete="tel" placeholder="0812345678"><div class="err">ใส่เบอร์โทร 9–10 หลักด้วยค่ะ</div></label>
+    <label class="field" id="fa"><span>ที่อยู่เต็ม <em>(บ้านเลขที่ ตำบล อำเภอ จังหวัด รหัสไปรษณีย์)</em></span>
+      <textarea id="addr" autocomplete="street-address" placeholder="99/1 ต.เวียง อ.เมือง จ.เชียงราย 57000"></textarea><div class="err">ใส่ที่อยู่เต็มพร้อมรหัสไปรษณีย์ 5 หลักด้วยค่ะ</div></label>
+    <label class="field" id="fd"><span>วันที่อยากได้</span>
+      <input type="date" id="date"><div class="err">เลือกวันที่ด้วยค่ะ</div></label>
+  </form>
+  <div class="bar">
+    <div class="tot"><div class="k">ยอดรวม</div><div class="v" id="v2">0 บาท</div></div>
+    <button type="button" class="go" id="go2">ส่งออเดอร์</button>
+  </div>
+</section>
+
+<div class="sheet" id="sheet"><div class="box">
+  <h2 id="shT">ข้อความใบสั่ง</h2><p id="shP"></p>
+  <pre id="shPre"></pre>
+  <div class="btns"><button type="button" id="shClose">ปิด</button><button type="button" class="pri" id="shCopy">คัดลอกข้อความ</button><a id="shOa" class="pri" style="display:none" target="_blank" rel="noopener">เปิดแชต</a></div>
+</div></div>
+<div class="toast" id="toast"></div>
+
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js" charset="utf-8"></script>
+<script>
+/* ============ ตั้งค่า (แก้ที่นี่ที่เดียว) ============ */
+var CONFIG = {
+  LIFF_ID: 'PUT_LIFF_ID_HERE',   // ได้จาก LINE Developers > LINE Login channel > LIFF
+  OA_BASIC_ID: '@337rtcem',       // ใช้เป็นทางสำรองเมื่อเปิดนอกแอป LINE (ปุ่มเปิดแชต)
+  DELIVERY: 100,
+  PRICES_AS_OF: '2026-12-02'     // ตัวเลขในฟอร์มเป็นยอดประมาณการ ยอดจริงคิดโดยร้าน
+};
+/* ราคา (บาท) และป้ายสินค้าที่ส่งเข้าแชต — ห้ามแก้ป้าย (label) โดยไม่แก้ฝั่งบอทคู่กัน */
+var PRODUCTS = [
+  { k:'fest',   kind:'beer', label:'เขียว (Festbier)',        nick:'เขียว', en:'Festbier',      color:'#3D7A5A', case:1500, bottle:150 },
+  { k:'ipa',    kind:'beer', label:'แดง (Chiangrai IPA)',    nick:'แดง',   en:'Chiangrai IPA', color:'#C45C4A', case:1800, bottle:180 },
+  { k:'blonde', kind:'beer', label:'เหลือง (Pineapple Blonde Ale)', nick:'เหลือง', en:'Blonde Ale',    color:'#D4A017', case:1700, bottle:170 },
+  { k:'peach',  kind:'can',  label:'พีช (Apple Peach Cider)',  nick:'พีช',   en:'Peach Cider', color:'#E08A6A', can:150, pack6:720, pack12:1400 },
+  { k:'mead',   kind:'can',  label:'น้ำผึ้ง (Longan Honey Mead)', nick:'น้ำผึ้ง', en:'Honey Mead', color:'#C4A35A', can:150, pack6:720, pack12:1400 }
+];
+var UNITS = {
+  beer: [ {f:'cases', t:'ลัง'}, {f:'bottles', t:'ขวด'} ],
+  can:  [ {f:'pack12', t:'แพ็ก 12'}, {f:'cans', t:'กระป๋อง'} ]
+};
+var MAX = 500, PACK = 12;
+var S = {};   // S[k] = { u: active unit field, cases/bottles or pack12/cans }
+PRODUCTS.forEach(function (p) {
+  S[p.k] = p.kind === 'beer' ? { u:'cases', cases:0, bottles:0 } : { u:'pack12', pack12:0, cans:0 };
+});
+
+function $(id) { return document.getElementById(id); }
+function money(n) { return Number(n).toLocaleString('en-US'); }
+function byKind(kind) { return PRODUCTS.filter(function (p) { return p.kind === kind; }); }
+
+/* ---------- คิดยอด ---------- */
+function splitCans(n) { var a = Math.floor(n / 12), r = n - a * 12, b = Math.floor(r / 6); return { n12:a, n6:b, n1:r - b * 6 }; }
+
+function compute() {
+  var out = { beer:[], cases:0, bottles:0, subtotal:0, cans:null, any:false, lines:[] };
+  byKind('beer').forEach(function (p) {
+    var q = S[p.k], conv = Math.floor(q.bottles / PACK), rem = q.bottles % PACK, cases = q.cases + conv;
+    var amount = cases * p.case + rem * p.bottle;
+    out.beer.push({ p:p, cases:cases, bottles:rem, conv:conv, amount:amount });
+    out.cases += cases; out.bottles += rem; out.subtotal += amount;
+    if (cases) out.lines.push({ p:p, text:p.label + ': ' + cases + ' ลัง' });
+    if (rem)   out.lines.push({ p:p, text:p.label + ': ' + rem + ' ขวด' });
+  });
+  var p12 = 0, loose = 0, packAmt = 0;
+  byKind('can').forEach(function (p) {
+    var q = S[p.k];
+    p12 += q.pack12; loose += q.cans; packAmt += q.pack12 * p.pack12;
+    if (q.pack12) out.lines.push({ p:p, text:p.label + ': ' + q.pack12 + ' แพ็ก 12' });
+    if (q.cans)   out.lines.push({ p:p, text:p.label + ': ' + q.cans + ' กระป๋อง' });
+  });
+  var sp = splitCans(loose);
+  var ref = byKind('can')[0];
+  var looseAmt = sp.n12 * ref.pack12 + sp.n6 * ref.pack6 + sp.n1 * ref.can;
+  out.cans = { p12:p12, loose:loose, split:sp, n12:p12 + sp.n12, n6:sp.n6, n1:sp.n1 };
+  out.subtotal += packAmt + looseAmt;
+  out.any = out.lines.length > 0;
+  out.delivery = out.any ? CONFIG.DELIVERY : 0;
+  out.total = out.subtotal + out.delivery;
+  return out;
+}
+
+function oneLine(c) {
+  if (!c.any) return '';
+  var parts = [];
+  if (c.cases) parts.push(c.cases + ' ลัง');
+  if (c.bottles) parts.push(c.bottles + ' ขวดคละ');
+  var cn = c.cans, cp = [];
+  if (cn.n12) cp.push(cn.n12 + ' แพ็ก 12');
+  if (cn.n6) cp.push(cn.n6 + ' แพ็ก 6');
+  if (cn.n1) cp.push(cn.n1 + ' กระป๋อง');
+  if (cp.length) parts.push(cp.join(' + '));
+  return parts.join(' · ');
+}
+
+/* ---------- วาดหน้า 1 ---------- */
+function rowHtml(p) {
+  var tg = UNITS[p.kind].map(function (u) { return '<button type="button" data-k="' + p.k + '" data-u="' + u.f + '">' + u.t + '</button>'; }).join('');
+  return '<div class="row" id="r-' + p.k + '"><div class="nm"><span class="dot" style="background:' + p.color + '"></span><div><b>' + p.nick + '</b><small>' + p.en + '</small></div></div>' +
+    '<div class="tg">' + tg + '</div>' +
+    '<div class="st"><button type="button" data-k="' + p.k + '" data-d="-1" aria-label="ลด">−</button>' +
+    '<input type="number" inputmode="numeric" min="0" max="' + MAX + '" id="n-' + p.k + '" aria-label="จำนวน">' +
+    '<button type="button" data-k="' + p.k + '" data-d="1" aria-label="เพิ่ม">+</button></div>' +
+    '<div class="sub" id="sub-' + p.k + '"></div></div>';
+}
+$('beers').innerHTML = byKind('beer').map(rowHtml).join('');
+$('cans').innerHTML = byKind('can').map(rowHtml).join('');
+
+function unitLabel(p, f) { return UNITS[p.kind].filter(function (u) { return u.f === f; })[0].t; }
+function priceHint(p) {
+  if (p.kind === 'beer') return 'ลัง ' + money(p.case) + ' · ขวด ' + money(p.bottle);
+  return 'แพ็ก 12 ' + money(p.pack12) + ' · แพ็ก 6 ' + money(p.pack6) + ' · กระป๋อง ' + money(p.can);
+}
+
+function render() {
+  var c = compute();
+  PRODUCTS.forEach(function (p) {
+    var q = S[p.k], row = $('r-' + p.k);
+    row.querySelectorAll('.tg button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-u') === q.u); });
+    var inp = $('n-' + p.k), v = q[q.u];
+    if (document.activeElement !== inp) inp.value = String(v);
+    row.querySelector('[data-d="-1"]').disabled = v <= 0;
+    row.querySelector('[data-d="1"]').disabled = v >= MAX;
+    var sub = $('sub-' + p.k), txt = '', has = false;
+    if (p.kind === 'beer') {
+      var b = c.beer.filter(function (x) { return x.p === p; })[0];
+      if (b.cases || b.bottles) {
+        has = true;
+        txt = 'รวม ' + [b.cases ? b.cases + ' ลัง' : '', b.bottles ? b.bottles + ' ขวด' : ''].filter(String).join(' + ') + (b.conv ? ' (12 ขวด = 1 ลัง)' : '');
+      }
+    } else if (q.pack12 || q.cans) {
+      has = true;
+      txt = [q.pack12 ? q.pack12 + ' แพ็ก 12' : '', q.cans ? q.cans + ' กระป๋อง' : ''].filter(String).join(' + ');
+    }
+    sub.textContent = has ? txt : priceHint(p);
+    sub.className = 'sub' + (has ? ' has' : '');
+  });
+  var one = oneLine(c);
+  $('one').innerHTML = c.any ? '<b>ส่งเป็น:</b> ' + one : 'เลือกจำนวนที่ต้องการได้เลยค่ะ';
+  $('k1').textContent = c.any ? 'ยอดรวม (รวมส่ง ' + c.delivery + ')' : 'ยังไม่ได้เลือก';
+  $('v1').textContent = money(c.total) + ' บาท';
+  $('v2').textContent = money(c.total) + ' บาท';
+  $('go1').disabled = !c.any;
+  $('recapT').innerHTML = c.any ? '<b>' + one + '</b>' : '';
+  $('recapA').textContent = money(c.total) + ' บาท';
+}
+
+function setQty(k, f, n) {
+  n = parseInt(n, 10); if (isNaN(n) || n < 0) n = 0; if (n > MAX) n = MAX;
+  S[k][f] = n; render();
+}
+document.addEventListener('click', function (e) {
+  var t = e.target.closest('button'); if (!t) return;
+  var k = t.getAttribute('data-k');
+  if (k && t.hasAttribute('data-u')) { S[k].u = t.getAttribute('data-u'); render(); return; }
+  if (k && t.hasAttribute('data-d')) { setQty(k, S[k].u, S[k][S[k].u] + Number(t.getAttribute('data-d'))); }
+});
+document.addEventListener('input', function (e) {
+  var el = e.target;
+  if (el.id && el.id.indexOf('n-') === 0) { var k = el.id.slice(2); S[k][S[k].u] = Math.min(MAX, Math.max(0, parseInt(el.value, 10) || 0)); render(); }
+});
+document.addEventListener('focusout', function (e) { if (e.target.id && e.target.id.indexOf('n-') === 0) render(); });
+
+/* ---------- ขั้นตอน ---------- */
+function show(n) {
+  $('s1').classList.toggle('on', n === 1); $('s2').classList.toggle('on', n === 2);
+  window.scrollTo(0, 0);
+}
+$('go1').addEventListener('click', function () { if (!$('go1').disabled) show(2); });
+$('back').addEventListener('click', function () { show(1); });
+$('edit').addEventListener('click', function () { show(1); });
+
+/* ---------- วันที่ / ข้อความใบสั่ง ---------- */
+var WD = ['อาทิตย์','จันทร์','อังคาร','พุธ','พฤหัสบดี','ศุกร์','เสาร์'];
+var MO = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+function thaiDate(iso) {
+  var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso); if (!m) return '';
+  var d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  return WD[d.getUTCDay()] + ' ' + (+m[3]) + ' ' + MO[+m[2] - 1] + ' ' + m[1];
+}
+function cleanPhone(s) { return String(s || '').replace(/[^\d+]/g, '').replace(/^\+?66/, '0'); }
+function oneLineText(s) { return String(s || '').replace(/[\r\n]+/g, ' ').replace(/\s{2,}/g, ' ').trim(); }
+
+function buildMessage() {
+  var c = compute();
+  var lines = ['📋 ใบสั่งของ'];
+  c.lines.forEach(function (l) { lines.push(l.text); });
+  lines.push('ชื่อ: ' + oneLineText($('name').value));
+  lines.push('โทร: ' + cleanPhone($('phone').value));
+  lines.push('ที่อยู่: ' + oneLineText($('addr').value));
+  lines.push('วันที่ต้องการ: ' + thaiDate($('date').value));
+  lines.push('ยอดจากฟอร์ม: ' + c.total);
+  return lines.join('\n');
+}
+
+function validate() {
+  var ok = true;
+  function flag(id, bad) { $(id).classList.toggle('bad', bad); if (bad) ok = false; }
+  var phone = cleanPhone($('phone').value), addr = oneLineText($('addr').value);
+  flag('fn', !oneLineText($('name').value));
+  flag('fp', !/^0\d{8,9}$/.test(phone));
+  flag('fa', addr.length < 12 || !/(^|\D)[1-9]\d{4}(\D|$)/.test(addr));
+  flag('fd', !/^\d{4}-\d{2}-\d{2}$/.test($('date').value));
+  if (!ok) { var first = document.querySelector('#f .bad'); if (first) first.scrollIntoView({ block:'center' }); }
+  return ok;
+}
+
+/* ---------- เก็บข้อมูลไว้ในเครื่องลูกค้าเอง (ไม่ส่งไปที่ไหน) ---------- */
+var LS = 'hy_order_form_v1';
+function loadSaved() {
+  try { var j = JSON.parse(localStorage.getItem(LS) || '{}'); $('name').value = j.name || ''; $('phone').value = j.phone || ''; $('addr').value = j.addr || ''; } catch (e) {}
+}
+function saveLocal() {
+  try { localStorage.setItem(LS, JSON.stringify({ name:$('name').value, phone:$('phone').value, addr:$('addr').value })); } catch (e) {}
+}
+loadSaved();
+var today = new Date(); var iso = today.getFullYear() + '-' + ('0' + (today.getMonth() + 1)).slice(-2) + '-' + ('0' + today.getDate()).slice(-2);
+$('date').min = iso;
+
+/* ---------- ส่ง ---------- */
+function toast(t) { var el = $('toast'); el.textContent = t; el.style.display = 'block'; setTimeout(function () { el.style.display = 'none'; }, 3200); }
+function openSheet(title, note, text) {
+  $('shT').textContent = title; $('shP').textContent = note; $('shPre').textContent = text;
+  var oa = $('shOa');
+  if (CONFIG.OA_BASIC_ID) { oa.href = 'https://line.me/R/oaMessage/' + encodeURIComponent(CONFIG.OA_BASIC_ID) + '/?' + encodeURIComponent(text); oa.style.display = ''; }
+  else oa.style.display = 'none';
+  $('sheet').classList.add('on');
+}
+$('shClose').addEventListener('click', function () { $('sheet').classList.remove('on'); });
+$('shCopy').addEventListener('click', function () {
+  var text = $('shPre').textContent;
+  function done() { toast('คัดลอกแล้วค่ะ วางในแชต OA แล้วกดส่งได้เลย'); }
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallbackCopy);
+  else fallbackCopy();
+  function fallbackCopy() {
+    var r = document.createRange(); r.selectNodeContents($('shPre')); var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+    try { document.execCommand('copy'); done(); } catch (e) { toast('กดค้างที่ข้อความแล้วเลือกคัดลอกค่ะ'); }
+  }
+});
+
+var liffReady = false, sending = false;
+var DEMO = /[?&]demo=1\b/.test(location.search);
+function initLiff() {
+  if (DEMO || !window.liff || !CONFIG.LIFF_ID || CONFIG.LIFF_ID.indexOf('PUT_') === 0) return;
+  liff.init({ liffId: CONFIG.LIFF_ID }).then(function () { liffReady = true; }).catch(function (e) { console.warn('liff.init failed', e); });
+}
+initLiff();
+
+$('go2').addEventListener('click', function () {
+  if (sending) return;
+  if (!compute().any) { show(1); return; }
+  if (!validate()) return;
+  var text = buildMessage();
+  saveLocal();
+  var canSend = liffReady && liff.isInClient() && liff.isApiAvailable && liff.isApiAvailable('sendMessages');
+  if (!canSend) {
+    openSheet(DEMO ? 'ตัวอย่างข้อความที่จะส่งเข้าแชต' : 'ส่งในแชตเองได้เลยค่ะ',
+      DEMO ? 'โหมดตัวอย่าง ยังไม่ได้ส่งจริง' : 'เปิดจากเมนูในแชต LINE OA ของร้านเพื่อให้กดส่งได้ในหน้านี้ ตอนนี้คัดลอกข้อความนี้ไปวางในแชตแล้วกดส่งค่ะ', text);
+    return;
+  }
+  sending = true; $('go2').disabled = true; $('go2').textContent = 'กำลังส่ง...';
+  liff.sendMessages([{ type:'text', text:text }]).then(function () {
+    liff.closeWindow();
+  }).catch(function (err) {
+    sending = false; $('go2').disabled = false; $('go2').textContent = 'ส่งออเดอร์';
+    openSheet('ส่งไม่สำเร็จค่ะ', 'ลองปิดแล้วเปิดจากเมนูในแชตอีกครั้ง หรือคัดลอกข้อความนี้ไปวางในแชตแล้วกดส่งค่ะ', text);
+  });
+});
+
+/* ---------- เริ่ม ---------- */
+if (DEMO) {
+  S.fest.cases = 2; S.fest.bottles = 4; S.blonde.bottles = 4; S.ipa.bottles = 14; S.ipa.u = 'bottles';
+  S.peach.pack12 = 1; S.mead.cans = 8; S.mead.u = 'cans';
+  $('name').value = 'ร้านตัวอย่าง'; $('phone').value = '081-234-5678';
+  $('addr').value = '99/1 ต.เวียง อ.เมือง จ.เชียงราย 57000';
+  var d = new Date(Date.now() + 2 * 86400000);
+  $('date').value = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+}
+render();
+if (/[?&]step=2\b/.test(location.search)) show(2);
+window.__hy = { compute: compute, buildMessage: buildMessage, S: S };
+</script>
+</body>
+</html>
