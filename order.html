@@ -130,6 +130,8 @@
       <textarea id="addr" autocomplete="street-address" placeholder="99/1 ต.เวียง อ.เมือง จ.เชียงราย 57000"></textarea><div class="err">ใส่ที่อยู่เต็มพร้อมรหัสไปรษณีย์ 5 หลักด้วยค่ะ</div></label>
     <label class="field" id="fd"><span>วันที่อยากได้</span>
       <input type="date" id="date"><div class="err">เลือกวันที่ด้วยค่ะ</div></label>
+    <label class="field" id="fr"><span>รหัสผู้แนะนำ <em>(ไม่บังคับ · 001–009)</em></span>
+      <input type="text" id="ref" inputmode="numeric" maxlength="3" placeholder="เช่น 002" autocomplete="off"><div class="err">รหัสผู้แนะนำเป็นเลข 001–009 ค่ะ</div></label>
   </form>
   <div class="bar">
     <div class="tot"><div class="k">ยอดรวม</div><div class="v" id="v2">0 บาท</div></div>
@@ -306,6 +308,8 @@ function thaiDate(iso) {
   return WD[d.getUTCDay()] + ' ' + (+m[3]) + ' ' + MO[+m[2] - 1] + ' ' + m[1];
 }
 function cleanPhone(s) { return String(s || '').replace(/[^\d+]/g, '').replace(/^\+?66/, '0'); }
+// รหัสผู้แนะนำ 1–9 หรือ 001–009 → 001–009 (ว่าง = ไม่ใส่บรรทัดในใบสั่ง)
+function cleanRef(s) { var d = String(s || '').replace(/\D/g, ''); return /^0{0,2}[1-9]$/.test(d) ? ('00' + Number(d)).slice(-3) : ''; }
 function oneLineText(s) { return String(s || '').replace(/[\r\n]+/g, ' ').replace(/\s{2,}/g, ' ').trim(); }
 
 function buildMessage() {
@@ -316,6 +320,8 @@ function buildMessage() {
   lines.push('โทร: ' + cleanPhone($('phone').value));
   lines.push('ที่อยู่: ' + oneLineText($('addr').value));
   lines.push('วันที่ต้องการ: ' + thaiDate($('date').value));
+  var ref = cleanRef($('ref').value);
+  if (ref) lines.push('รหัสเซลล์: ' + ref);
   lines.push('ยอดจากฟอร์ม: ' + c.total);
   return lines.join('\n');
 }
@@ -328,6 +334,7 @@ function validate() {
   flag('fp', !/^0\d{8,9}$/.test(phone));
   flag('fa', addr.length < 12 || !/(^|\D)[1-9]\d{4}(\D|$)/.test(addr));
   flag('fd', !/^\d{4}-\d{2}-\d{2}$/.test($('date').value));
+  flag('fr', !!$('ref').value.trim() && !cleanRef($('ref').value));
   if (!ok) { var first = document.querySelector('#f .bad'); if (first) first.scrollIntoView({ block:'center' }); }
   return ok;
 }
@@ -341,6 +348,8 @@ function saveLocal() {
   try { localStorage.setItem(LS, JSON.stringify({ name:$('name').value, phone:$('phone').value, addr:$('addr').value })); } catch (e) {}
 }
 loadSaved();
+// ลิงก์ของเซลล์แต่ละคน: …/?ref=002 จะกรอกรหัสให้เอง (ลูกค้าแก้หรือลบได้)
+try { var qRef = cleanRef(new URLSearchParams(location.search).get('ref')); if (qRef) $('ref').value = qRef; } catch (e) {}
 var today = new Date(); var iso = today.getFullYear() + '-' + ('0' + (today.getMonth() + 1)).slice(-2) + '-' + ('0' + today.getDate()).slice(-2);
 $('date').min = iso;
 
@@ -369,7 +378,7 @@ var liffReady = false, sending = false;
 var DEMO = /[?&]demo=1\b/.test(location.search);
 function initLiff() {
   if (DEMO || !window.liff || !CONFIG.LIFF_ID || CONFIG.LIFF_ID.indexOf('PUT_') === 0) return;
-  liff.init({ liffId: CONFIG.LIFF_ID }).then(function () { liffReady = true; }).catch(function (e) { console.warn('liff.init failed', e); });
+  liff.init({ liffId: CONFIG.LIFF_ID }).then(function () { liffReady = true; try { var r = cleanRef(new URLSearchParams(location.search).get('ref')); if (r && !$('ref').value) $('ref').value = r; } catch (e) {} }).catch(function (e) { console.warn('liff.init failed', e); });
 }
 initLiff();
 
