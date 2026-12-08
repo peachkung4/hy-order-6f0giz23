@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="format-detection" content="telephone=no">
 <title>ภาพรวม — HOPSYARD</title>
-<!-- ต้นแบบหน้า Dashboard «Summary First» สำหรับ Cursor 8 ธ.ค. 2026 (ยังไม่ขึ้น repo จริง)
+<!-- Dashboard «Summary First» v12.4 (ประกอบร่าง 8 ธ.ค. 2026: ปุ่มแก้รหัสผู้แนะนำ 001 · การ์ดของเข้าคลัง)
      ดูดีไซน์โดยไม่ต่อ API: dashboard.html?demo=sales | ?demo=admin | ?demo=locked | ?demo=error
      ใช้จริง: ตั้ง CONFIG.API_URL (URL /exec เดิม + ?api=dash) และ CONFIG.LIFF_ID (แนะนำ LIFF app ใหม่แยกจากหน้าสั่งของ) -->
 <style>
@@ -69,6 +69,19 @@
   .msg.err { background:#FDECEA; color:var(--bad); }
   .msg.info { background:#FFF3E0; color:#7A4A00; }
   .skel .v { color:transparent; background:#EEE; border-radius:8px; }
+  .li a { color:var(--orange); font-weight:700; text-decoration:none; white-space:nowrap; }
+  .tag.late { background:#FDECEA; color:var(--bad); }
+  #lIn .li .r { white-space:normal; text-align:right; max-width:38%; line-height:1.6; }
+  .rep { margin:14px 12px 0; background:var(--white); border:1px solid var(--rule); border-radius:14px; padding:12px; }
+  .rep h2 { margin:0 0 4px; font-size:14px; }
+  .rep p { margin:0 0 8px; font-size:12px; color:var(--grey); }
+  .rep .row { display:flex; gap:8px; }
+  .rep input, .rep select { height:44px; border:1px solid var(--rule); border-radius:12px; font:inherit; font-size:15px; padding:0 10px; background:#fff; }
+  .rep input { flex:1; min-width:0; text-transform:uppercase; }
+  .rep button { height:44px; padding:0 16px; border:0; border-radius:999px; background:var(--orange); color:#fff; font:inherit; font-weight:700; }
+  .rep button:disabled { background:#D8D8D8; color:#888; }
+  .rep .bills { margin-top:10px; border-top:1px solid var(--rule); }
+  .rep .bills .li { cursor:pointer; }
 </style>
 </head>
 <body>
@@ -99,6 +112,19 @@
 <div class="sec" id="sec-slip"><h2>🧾 บิลรอตรวจสลิป</h2><div id="lSlip"></div></div>
 <div class="sec" id="sec-ship"><h2>📦 บิลรอจัดส่ง</h2><div id="lShip"></div></div>
 <div class="sec" id="sec-low"><h2>📉 สต็อกต่ำกว่าเกณฑ์</h2><div id="lLow"></div></div>
+<div class="sec on" id="sec-inbound" hidden><h2>🚚 ของกำลังเข้าคลัง</h2><div id="lIn"></div></div>
+
+<!-- v12.4: แก้รหัสผู้แนะนำ (แอดมิน 001 หลังกรอก PIN เท่านั้น · ฝั่ง API ตรวจสิทธิ์ซ้ำทุกครั้ง) -->
+<div class="rep" id="repBox" hidden>
+  <h2>✏️ แก้รหัสผู้แนะนำ</h2>
+  <p>แตะบิลด้านล่าง หรือพิมพ์เลขบิล แล้วเลือกรหัสใหม่ ระบบเก็บรหัสเดิมไว้ในหมายเหตุให้เองค่ะ</p>
+  <div class="row">
+    <input id="repBill" placeholder="HY-L-261209-001" autocomplete="off" autocapitalize="characters">
+    <select id="repCode"><option value="">รหัส</option></select>
+    <button id="repGo" disabled>บันทึก</button>
+  </div>
+  <div class="bills" id="repBills"></div>
+</div>
 
 <div class="pin" id="pinBox" hidden>
   <p id="pinText">ส่วนการเงิน (ต้นทุน/กำไร) สำหรับแอดมิน กรอก PIN เพื่อปลดล็อกค่ะ</p>
@@ -122,14 +148,15 @@
 <script>
 var CONFIG = {
   LIFF_ID: '2012918906-aYgpOoQm',                  // LIFF app ใหม่ (scope: openid, profile) แยกจากหน้าสั่งของ
-  API_URL: 'https://script.google.com/macros/s/AKfycbzKSve8u2zoN2gbtBz61aHulmQLM8VyG97DOj8WhZRk6z5zbKhQFLlXpL2HMc7zZPvu/exec?api=dash'            // URL /exec เดิมของ Hopsyard LINE OA + ?api=dash
+  API_URL: 'https://script.google.com/macros/s/AKfycbwmhqVZae71BruKZAvYKCrP7ytmwXY4ju7SgD7ZLyUhHJsbUPwwi5S8HI1hXU-W3A5u/exec?api=dash'            // URL /exec เดิมของ Hopsyard LINE OA + ?api=dash
 };
 // ข้อความไทยสำหรับทุกกรณีที่ฝั่งหน้าเว็บเจอเอง (ฝั่ง API ส่ง message ไทยมาให้แล้ว)
 var UI_MSG = {
   NETWORK: 'เชื่อมต่อระบบไม่สำเร็จค่ะ เช็กอินเทอร์เน็ตแล้วดึงลงเพื่อโหลดใหม่ได้เลยค่ะ ขอบคุณค่ะ',
   NOT_IN_LINE: 'กรุณาเปิดหน้านี้จากเมนูใน LINE OA ค่ะ',
   UNKNOWN: 'ขออภัยค่ะ ระบบขัดข้องชั่วคราว ลองใหม่อีกครั้งในอีกสักครู่ค่ะ ขอบคุณค่ะ',
-  PIN_FORMAT: 'PIN เป็นตัวเลข 4–8 หลักค่ะ'
+  PIN_FORMAT: 'PIN เป็นตัวเลข 4–8 หลักค่ะ',
+  REP_FORMAT: 'กรอกเลขบิล (เช่น HY-L-261209-001) และเลือกรหัส 001–009 ให้ครบค่ะ'
 };
 var $ = function (id) { return document.getElementById(id); };
 var baht = function (n) { return Number(n || 0).toLocaleString('th-TH', { maximumFractionDigits: 2 }); };
@@ -183,6 +210,26 @@ function render(d) {
   $('lLow').innerHTML = list(c.lowStock.items, function (x) {
     return '<span class="id">' + esc(x.name) + '</span><span class="r">' + x.stock + ' / ' + x.min + ' ' + esc(x.unit) + '</span>'; });
 
+  // v12.4: ของกำลังเข้าคลัง (ทุกบทบาท · ไม่มียอดเงิน)
+  var inb = c.inbound || { count: 0, items: [] };
+  $('sec-inbound').hidden = !inb.count;
+  $('lIn').innerHTML = list(inb.items, function (x) {
+    return '<span class="id">' + esc(x.po) + '</span><span>' + esc(x.items) + '<br><small>' + esc(x.carrier) + ' · ' + esc(x.tracking) + '</small></span>' +
+      '<span class="r"><span class="tag' + (x.late ? ' late' : ' wait') + '">' + (x.late ? 'เลยกำหนด ' : 'ถึง ') + esc(String(x.eta || '').replace(/ 20\d\d/g, '')) + '</span>' +
+      (x.url ? '<br><a href="' + esc(x.url) + '" target="_blank" rel="noopener">เช็กพัสดุ</a>' : '') + '</span>'; });
+
+  // v12.4: ปุ่มแก้รหัสผู้แนะนำ แสดงเฉพาะแอดมินที่ปลดล็อก PIN แล้ว
+  var isAdm = d.role === 'admin' && d.recentBills;
+  $('repBox').hidden = !isAdm;
+  if (isAdm) {
+    $('repBills').innerHTML = list(d.recentBills, function (b) {
+      return '<span class="id">' + esc(b.id) + '</span><span>' + esc(b.name) + '</span><span class="r">' +
+        (b.rep ? '<span class="tag">' + esc(b.rep + ' ' + b.repName) + '</span>' : '<span class="tag wait">ยังไม่มีรหัส</span>') + '</span>'; });
+    $('repBills').querySelectorAll('.li').forEach(function (el, i) {
+      el.addEventListener('click', function () { $('repBill').value = d.recentBills[i].id; repCheck(); $('repCode').focus(); });
+    });
+  }
+
   // ส่วนแอดมิน: การเงินแสดงเฉพาะเมื่อ API ส่ง finance มา (ฝั่งหน้าเว็บไม่มีตัวเลขต้นทุนเก็บไว้เลย)
   $('pinBox').hidden = !d.needPin;
   if (d.needPin && d.lock) lockUi(d.lock.locked ? d.lock.minutes : 0);
@@ -220,6 +267,23 @@ $('pinGo').addEventListener('click', function () {
   });
 });
 
+/* ---------- v12.4 แก้รหัสผู้แนะนำ ---------- */
+(function () { var sel = $('repCode'); for (var i = 1; i <= 9; i++) { var o = document.createElement('option'); o.value = o.textContent = '00' + i; sel.appendChild(o); } })();
+function repCheck() { $('repGo').disabled = !/^HY-[A-Z]+-[A-Z0-9-]+$/.test($('repBill').value.trim().toUpperCase()) || !$('repCode').value; }
+$('repBill').addEventListener('input', repCheck);
+$('repCode').addEventListener('change', repCheck);
+$('repGo').addEventListener('click', function () {
+  var bill = $('repBill').value.trim().toUpperCase(), code = $('repCode').value;
+  if (!/^HY-[A-Z]+-[A-Z0-9-]+$/.test(bill) || !code) return show(UI_MSG.REP_FORMAT);
+  $('repGo').disabled = true;
+  api({ action: 'setRep', bill: bill, code: code, session: sessionStorage.getItem(SESSION_KEY) || undefined }).then(function (r) {
+    if (r.ok) { $('repBill').value = ''; $('repCode').value = ''; return load().then(function () { show(r.message, 'info'); }); }
+    show(r.message || UI_MSG.UNKNOWN);
+    if (r.code === 'SESSION') { sessionStorage.removeItem(SESSION_KEY); load(); }
+    repCheck();
+  });
+});
+
 /* ---------- แตะการ์ดเปิด/ปิดรายการ ---------- */
 document.querySelectorAll('[data-sec]').forEach(function (b) {
   b.addEventListener('click', function () {
@@ -251,15 +315,20 @@ function demoApi(body) {
     toShip: { count: 2, ready: 1, bills: [{ id: 'HY-ORD-261204-009', shop: 'มิ้นท์บาร์', ready: true, waitingFor: [] },
       { id: 'HY-ORD-261204-011', shop: 'ใบชาคาเฟ่', ready: false, waitingFor: ['พีช ขาด 6'] }] },
     lowStock: { count: 2, items: [{ name: 'พีช', stock: 18, min: 24, unit: 'กระป๋อง' }, { name: 'Festbier (Keg 20L)', stock: 1, min: 2, unit: 'ถัง' }] },
-    cash: { month: '2026-12', received: all ? 48250 : 12600, outstanding: all ? 9300 : 3000 } }; };
+    cash: { month: '2026-12', received: all ? 48250 : 12600, outstanding: all ? 9300 : 3000 },
+    inbound: { count: 1, items: [{ po: 'PO-261208-001', items: 'Festbier 4 ลัง (48 ขวด)', carrier: 'Nim Express', tracking: '1572611038516',
+      url: 'https://www.nimexpress.com/web/p/tracking?h_i=1572611038516', eta: '9 ธ.ค. 2026 – 11 ธ.ค. 2026', late: false }] } }; };
   var base = { ok: true, generatedAt: '2026-12-04 14:00' };
   if (DEMO === 'error') return { ok: false, code: 'NOT_LINKED', message: 'บัญชี LINE นี้ยังไม่ได้ผูกกับรหัสเซลล์ค่ะ แจ้งแอดมินพีทให้เพิ่มในแท็บ Sales_Reps ได้เลยค่ะ' };
+  if (body.action === 'setRep') return { ok: true, message: 'บันทึกรหัสผู้แนะนำของ ' + body.bill + ' เป็น ' + body.code + ' แล้วค่ะ (โหมดตัวอย่าง ไม่ได้บันทึกจริง)' };
   if (body.action === 'unlock') return body.pin === '482915' ? { ok: true, session: 'demo' }
     : { ok: false, code: 'PIN_WRONG', left: 4, message: 'รหัส PIN ไม่ถูกต้องค่ะ เหลือโอกาสอีก 4 ครั้งค่ะ' };
   if (DEMO === 'sales') return Object.assign(base, { role: 'sales', rep: { code: '002', name: 'บอย' }, scope: 'บิลของรหัส 002', cards: cards(false) });
   if (DEMO === 'locked') return Object.assign(base, { role: 'sales', rep: { code: '001', name: 'พีท' }, scope: 'บิลของรหัส 001', cards: cards(false),
     needPin: true, lock: { locked: true, minutes: 12 } });
   if (body.session === 'demo') return Object.assign(base, { role: 'admin', rep: { code: '001', name: 'พีท' }, scope: 'ทั้งร้าน', cards: cards(true),
+    recentBills: [{ id: 'HY-L-261204-001', name: 'Mint', date: '2026-12-04', rep: '002', repName: 'บอย' },
+      { id: 'HY-L-261204-002', name: 'ร้านใบชา', date: '2026-12-04', rep: '', repName: '' }],
     finance: { month: '2026-12', sales: 52400, cogs: 31840.5, sampleLossCost: 383.36, grossProfit: 20559.5, netProfit: 20176.14,
       note: 'กำไรสุทธิเบื้องต้น = ยอดขายที่ยืนยัน − ต้นทุนขาย − ต้นทุนชิม/ของเสีย (ยังไม่รวมค่าใช้จ่ายอื่น)' } });
   return Object.assign(base, { role: 'sales', rep: { code: '001', name: 'พีท' }, scope: 'บิลของรหัส 001', cards: cards(false), needPin: true, lock: { locked: false, left: 5 } });
