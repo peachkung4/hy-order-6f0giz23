@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="format-detection" content="telephone=no">
+<title>ภาพรวม — HOPSYARD</title>
+<!-- ต้นแบบหน้า Dashboard «Summary First» สำหรับ Cursor 8 ธ.ค. 2026 (ยังไม่ขึ้น repo จริง)
+     ดูดีไซน์โดยไม่ต่อ API: dashboard.html?demo=sales | ?demo=admin | ?demo=locked | ?demo=error
+     ใช้จริง: ตั้ง CONFIG.API_URL (URL /exec เดิม + ?api=dash) และ CONFIG.LIFF_ID (แนะนำ LIFF app ใหม่แยกจากหน้าสั่งของ) -->
+<style>
+  :root { --orange:#F74B08; --ink:#111111; --grey:#6B6B6B; --soft:#9A9A9A; --rule:#E5E5E5; --paper:#F6F3EF; --white:#fff;
+    --ok:#1E8E5A; --warn:#C77700; --bad:#C62828; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; padding:0; background:var(--paper); color:var(--ink);
+    font-family:"Sarabun","Noto Sans Thai",-apple-system,"Segoe UI",sans-serif; font-size:16px; line-height:1.35; }
+  body { width:100%; max-width:480px; margin:0 auto; min-height:100dvh; padding-bottom:24px; }
+  .accent { height:4px; background:var(--orange); }
+  header { background:var(--white); padding:10px 16px; border-bottom:1px solid var(--rule); display:flex; align-items:center; gap:10px; }
+  header .brand { font-size:11px; font-weight:700; letter-spacing:.14em; color:var(--grey); }
+  header h1 { margin:0; font-size:22px; font-weight:700; }
+  header .who { margin-left:auto; text-align:right; font-size:12px; color:var(--grey); }
+  header .who b { display:block; color:var(--ink); font-size:14px; }
+  .meta { margin:10px 16px 4px; font-size:12px; color:var(--grey); }
+
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:8px 12px; }
+  .card { background:var(--white); border:1px solid var(--rule); border-radius:14px; padding:12px; min-height:104px; cursor:pointer; text-align:left;
+    font:inherit; color:inherit; }
+  .card .k { font-size:12px; color:var(--grey); font-weight:600; }
+  .card .v { font-size:34px; font-weight:700; letter-spacing:-.03em; line-height:1.1; margin-top:6px; }
+  .card .s { font-size:12px; color:var(--grey); margin-top:4px; }
+  .card.hot { border-color:var(--orange); box-shadow:inset 4px 0 0 var(--orange); }
+  .card.wide { grid-column:1 / -1; min-height:0; }
+  .money { display:flex; gap:12px; margin-top:8px; }
+  .money div { flex:1; }
+  .money .v { font-size:22px; }
+  .money .in { color:var(--ok); }
+  .money .due { color:var(--warn); }
+  .barwrap { height:8px; background:#F1EEEA; border-radius:999px; margin-top:10px; overflow:hidden; }
+  .barwrap i { display:block; height:100%; background:var(--ok); }
+
+  .sec { margin:14px 12px 0; background:var(--white); border:1px solid var(--rule); border-radius:14px; overflow:hidden; display:none; }
+  .sec.on { display:block; }
+  .sec h2 { margin:0; padding:10px 12px; font-size:14px; border-bottom:1px solid var(--rule); }
+  .li { padding:9px 12px; border-bottom:1px solid var(--rule); font-size:14px; display:flex; gap:8px; align-items:baseline; }
+  .li:last-child { border-bottom:0; }
+  .li .id { font-weight:700; white-space:nowrap; }
+  .li .r { margin-left:auto; white-space:nowrap; font-weight:600; }
+  .tag { font-size:11px; padding:2px 8px; border-radius:999px; background:#EAF6EF; color:var(--ok); font-weight:700; }
+  .tag.wait { background:#FFF3E0; color:var(--warn); }
+  .empty { padding:12px; font-size:13px; color:var(--soft); }
+
+  .fin { margin:14px 12px 0; background:var(--ink); color:#fff; border-radius:14px; padding:12px; }
+  .fin h2 { margin:0 0 8px; font-size:14px; color:#ddd; }
+  .fin table { width:100%; border-collapse:collapse; font-size:14px; }
+  .fin td { padding:4px 0; }
+  .fin td:last-child { text-align:right; font-weight:700; }
+  .fin tr.net td { border-top:1px solid #444; padding-top:8px; font-size:17px; color:#9BE7B9; }
+  .fin small { display:block; margin-top:8px; color:#aaa; font-size:11px; }
+
+  .pin { margin:14px 12px 0; background:var(--white); border:1px solid var(--rule); border-radius:14px; padding:12px; }
+  .pin p { margin:0 0 8px; font-size:13px; color:var(--grey); }
+  .pin .row { display:flex; gap:8px; }
+  .pin input { flex:1; height:46px; border:1px solid var(--rule); border-radius:12px; font:inherit; font-size:20px; letter-spacing:.3em; text-align:center; }
+  .pin button { height:46px; padding:0 18px; border:0; border-radius:999px; background:var(--orange); color:#fff; font:inherit; font-weight:700; }
+  .pin button:disabled { background:#D8D8D8; color:#888; }
+  .msg { margin:10px 12px 0; padding:10px 12px; border-radius:12px; font-size:14px; display:none; }
+  .msg.on { display:block; }
+  .msg.err { background:#FDECEA; color:var(--bad); }
+  .msg.info { background:#FFF3E0; color:#7A4A00; }
+  .skel .v { color:transparent; background:#EEE; border-radius:8px; }
+</style>
+</head>
+<body>
+<div class="accent"></div>
+<header>
+  <div><div class="brand">HOPSYARD</div><h1>ภาพรวมวันนี้</h1></div>
+  <div class="who" id="who"><b>กำลังโหลด…</b></div>
+</header>
+<div class="meta" id="meta"></div>
+<div class="msg" id="msg"></div>
+
+<!-- Summary First: การ์ด 4 ใบขึ้นก่อนทุกอย่าง แตะการ์ดเพื่อดูรายการ -->
+<div class="grid skel" id="grid">
+  <button class="card" data-sec="slip"><div class="k">🧾 รอตรวจสลิป</div><div class="v" id="cSlip">0</div><div class="s">บิล</div></button>
+  <button class="card" data-sec="ship"><div class="k">📦 รอจัดส่ง</div><div class="v" id="cShip">0</div><div class="s" id="cShipS">บิล</div></button>
+  <button class="card" data-sec="low"><div class="k">📉 สต็อกใกล้หมด</div><div class="v" id="cLow">0</div><div class="s">รายการ</div></button>
+  <button class="card" data-sec="cash"><div class="k">💛 เงินเดือนนี้</div><div class="v" id="cCashPct">0%</div><div class="s">รับจริงเทียบยอดรวม</div></button>
+  <div class="card wide" id="cashCard">
+    <div class="k" id="cashScope">เงินสดรับจริง vs ค้างชำระ</div>
+    <div class="money">
+      <div><div class="s">รับจริงแล้ว</div><div class="v in" id="cIn">0</div></div>
+      <div><div class="s">ค้างชำระ</div><div class="v due" id="cDue">0</div></div>
+    </div>
+    <div class="barwrap"><i id="cBar" style="width:0%"></i></div>
+  </div>
+</div>
+
+<div class="sec" id="sec-slip"><h2>🧾 บิลรอตรวจสลิป</h2><div id="lSlip"></div></div>
+<div class="sec" id="sec-ship"><h2>📦 บิลรอจัดส่ง</h2><div id="lShip"></div></div>
+<div class="sec" id="sec-low"><h2>📉 สต็อกต่ำกว่าเกณฑ์</h2><div id="lLow"></div></div>
+
+<div class="pin" id="pinBox" hidden>
+  <p id="pinText">ส่วนการเงิน (ต้นทุน/กำไร) สำหรับแอดมิน กรอก PIN เพื่อปลดล็อกค่ะ</p>
+  <div class="row"><input id="pin" type="password" inputmode="numeric" maxlength="8" autocomplete="one-time-code" placeholder="••••••">
+    <button id="pinGo" disabled>ปลดล็อก</button></div>
+</div>
+
+<div class="fin" id="fin" hidden>
+  <h2>🔒 การเงินเดือนนี้ (เฉพาะแอดมิน)</h2>
+  <table>
+    <tr><td>ยอดขายที่ยืนยัน</td><td id="fSales"></td></tr>
+    <tr><td>ต้นทุนขาย (COGS)</td><td id="fCogs"></td></tr>
+    <tr><td>ต้นทุนชิม / ของเสีย</td><td id="fShrink"></td></tr>
+    <tr><td>กำไรขั้นต้น</td><td id="fGross"></td></tr>
+    <tr class="net"><td>กำไรสุทธิเบื้องต้น</td><td id="fNet"></td></tr>
+  </table>
+  <small id="fNote"></small>
+</div>
+
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js" charset="utf-8"></script>
+<script>
+var CONFIG = {
+  LIFF_ID: '2012918906-aYgpOoQm',                  // LIFF app ใหม่ (scope: openid, profile) แยกจากหน้าสั่งของ
+  API_URL: 'https://script.google.com/macros/s/AKfycbxDU1VZf9NXUl_q-kh_tHwkVpWz081u3TiGhFq4xsT0TI8vRva5GOy--bvSnHfd-v5L/exec?api=dash'            // URL /exec เดิมของ Hopsyard LINE OA + ?api=dash
+};
+// ข้อความไทยสำหรับทุกกรณีที่ฝั่งหน้าเว็บเจอเอง (ฝั่ง API ส่ง message ไทยมาให้แล้ว)
+var UI_MSG = {
+  NETWORK: 'เชื่อมต่อระบบไม่สำเร็จค่ะ เช็กอินเทอร์เน็ตแล้วดึงลงเพื่อโหลดใหม่ได้เลยนะคะ ขอบคุณค่ะ',
+  NOT_IN_LINE: 'กรุณาเปิดหน้านี้จากเมนูใน LINE OA ค่ะ',
+  UNKNOWN: 'ขออภัยค่ะ ระบบขัดข้องชั่วคราว ลองใหม่อีกครั้งในอีกสักครู่นะคะ ขอบคุณค่ะ',
+  PIN_FORMAT: 'PIN เป็นตัวเลข 4–8 หลักค่ะ'
+};
+var $ = function (id) { return document.getElementById(id); };
+var baht = function (n) { return Number(n || 0).toLocaleString('th-TH', { maximumFractionDigits: 2 }); };
+var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); };
+var SESSION_KEY = 'hy_dash_session';
+var DEMO = new URLSearchParams(location.search).get('demo');
+var idToken = '';
+
+function show(text, kind) { var m = $('msg'); m.textContent = text || ''; m.className = 'msg' + (text ? ' on ' + (kind || 'err') : ''); }
+
+/* ---------- เรียก API (POST text/plain = ไม่ต้อง preflight CORS กับ Apps Script) ---------- */
+function api(body) {
+  if (DEMO) return Promise.resolve(demoApi(body));
+  body.idToken = idToken;
+  return fetch(CONFIG.API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) })
+    .then(function (r) { return r.json(); })
+    .catch(function () { return { ok: false, code: 'NETWORK', message: UI_MSG.NETWORK }; });
+}
+
+function load() {
+  var session = sessionStorage.getItem(SESSION_KEY) || undefined;
+  return api({ action: 'summary', session: session }).then(render);
+}
+
+/* ---------- แสดงผล ---------- */
+function render(d) {
+  $('grid').classList.remove('skel');
+  if (!d || !d.ok) { show((d && d.message) || UI_MSG.UNKNOWN); $('who').innerHTML = '<b>—</b>'; return; }
+  show(d.notice || '', 'info');
+  $('who').innerHTML = '<b>' + esc(d.rep.code + ' ' + d.rep.name) + '</b>' + (d.role === 'admin' ? 'แอดมิน' : 'ทีมขาย');
+  $('meta').textContent = 'อัปเดต ' + d.generatedAt + ' · ขอบเขต: ' + d.scope;
+  var c = d.cards;
+  $('cSlip').textContent = c.slipPending.count;
+  $('cShip').textContent = c.toShip.count;
+  $('cShipS').textContent = 'บิล · พร้อมส่ง ' + c.toShip.ready;
+  $('cLow').textContent = c.lowStock.count;
+  var total = c.cash.received + c.cash.outstanding, pct = total ? Math.round(c.cash.received * 100 / total) : 0;
+  $('cCashPct').textContent = pct + '%';
+  $('cIn').textContent = baht(c.cash.received);
+  $('cDue').textContent = baht(c.cash.outstanding);
+  $('cBar').style.width = pct + '%';
+  $('cashScope').textContent = 'เงินสดรับจริง vs ค้างชำระ (' + c.cash.month + ' · ' + d.scope + ')';
+  document.querySelector('[data-sec=slip]').classList.toggle('hot', c.slipPending.count > 0);
+  document.querySelector('[data-sec=low]').classList.toggle('hot', c.lowStock.count > 0);
+
+  $('lSlip').innerHTML = list(c.slipPending.bills, function (b) {
+    return '<span class="id">' + esc(b.id) + '</span><span>' + esc(b.name) + '</span><span class="r">' + baht(b.total) + ' ฿</span>'; });
+  $('lShip').innerHTML = list(c.toShip.bills, function (b) {
+    return '<span class="id">' + esc(b.id) + '</span><span>' + esc(b.shop) + '</span><span class="r"><span class="tag' + (b.ready ? '' : ' wait') + '">' +
+      (b.ready ? 'พร้อมส่ง' : 'รอของ: ' + esc(b.waitingFor.join(', '))) + '</span></span>'; });
+  $('lLow').innerHTML = list(c.lowStock.items, function (x) {
+    return '<span class="id">' + esc(x.name) + '</span><span class="r">' + x.stock + ' / ' + x.min + ' ' + esc(x.unit) + '</span>'; });
+
+  // ส่วนแอดมิน: การเงินแสดงเฉพาะเมื่อ API ส่ง finance มา (ฝั่งหน้าเว็บไม่มีตัวเลขต้นทุนเก็บไว้เลย)
+  $('pinBox').hidden = !d.needPin;
+  if (d.needPin && d.lock) lockUi(d.lock.locked ? d.lock.minutes : 0);
+  $('fin').hidden = !d.finance;
+  if (d.finance) {
+    var f = d.finance;
+    $('fSales').textContent = baht(f.sales); $('fCogs').textContent = '−' + baht(f.cogs);
+    $('fShrink').textContent = '−' + baht(f.sampleLossCost); $('fGross').textContent = baht(f.grossProfit);
+    $('fNet').textContent = baht(f.netProfit) + ' ฿'; $('fNote').textContent = f.note;
+  }
+}
+
+function list(items, row) {
+  if (!items || !items.length) return '<div class="empty">ไม่มีรายการค่ะ</div>';
+  return items.map(function (x) { return '<div class="li">' + row(x) + '</div>'; }).join('');
+}
+
+function lockUi(minutes) {
+  $('pin').disabled = !!minutes; $('pinGo').disabled = true;
+  $('pinText').textContent = minutes ? 'ระบบล็อกหน้าแอดมินไว้ชั่วคราว ลองใหม่ได้ในอีก ' + minutes + ' นาทีค่ะ'
+    : 'ส่วนการเงิน (ต้นทุน/กำไร) สำหรับแอดมิน กรอก PIN เพื่อปลดล็อกค่ะ';
+}
+
+/* ---------- PIN ---------- */
+$('pin').addEventListener('input', function () { $('pinGo').disabled = !/^\d{4,8}$/.test(this.value); });
+$('pinGo').addEventListener('click', function () {
+  var pin = $('pin').value;
+  if (!/^\d{4,8}$/.test(pin)) return show(UI_MSG.PIN_FORMAT);
+  $('pinGo').disabled = true;
+  api({ action: 'unlock', pin: pin }).then(function (r) {
+    $('pin').value = '';
+    if (r.ok) { sessionStorage.setItem(SESSION_KEY, r.session); show(''); return load(); }
+    show(r.message || UI_MSG.UNKNOWN);
+    if (r.code === 'LOCKED') lockUi(r.min);
+  });
+});
+
+/* ---------- แตะการ์ดเปิด/ปิดรายการ ---------- */
+document.querySelectorAll('[data-sec]').forEach(function (b) {
+  b.addEventListener('click', function () {
+    var id = b.getAttribute('data-sec'); if (id === 'cash') return;
+    var sec = $('sec-' + id), on = !sec.classList.contains('on');
+    document.querySelectorAll('.sec').forEach(function (s) { s.classList.remove('on'); });
+    if (on) { sec.classList.add('on'); sec.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+  });
+});
+
+/* ---------- เริ่ม ---------- */
+window.addEventListener('error', function () { show(UI_MSG.UNKNOWN); });   // ไม่ปล่อย error อังกฤษให้ผู้ใช้เห็น
+if (DEMO) { load(); }
+else if (!window.liff) { show(UI_MSG.NOT_IN_LINE); }
+else {
+  liff.init({ liffId: CONFIG.LIFF_ID }).then(function () {
+    if (!liff.isLoggedIn()) return liff.login();
+    idToken = liff.getIDToken() || '';
+    if (!idToken) return show(UI_MSG.NOT_IN_LINE);
+    return load();
+  }).catch(function () { show(UI_MSG.NOT_IN_LINE); });
+}
+
+/* ---------- ข้อมูลตัวอย่างสำหรับดูดีไซน์ (รูปแบบเดียวกับ API จริง) ---------- */
+function demoApi(body) {
+  var cards = function (all) { return {
+    slipPending: { count: all ? 2 : 1, bills: [{ id: 'HY-L-261204-001', name: 'Mint', total: 3000, date: '2026-12-04' }]
+      .concat(all ? [{ id: 'HY-L-261204-002', name: 'ร้านใบชา', total: 1500, date: '2026-12-04' }] : []) },
+    toShip: { count: 2, ready: 1, bills: [{ id: 'HY-ORD-261204-009', shop: 'มิ้นท์บาร์', ready: true, waitingFor: [] },
+      { id: 'HY-ORD-261204-011', shop: 'ใบชาคาเฟ่', ready: false, waitingFor: ['พีช ขาด 6'] }] },
+    lowStock: { count: 2, items: [{ name: 'พีช', stock: 18, min: 24, unit: 'กระป๋อง' }, { name: 'Festbier (Keg 20L)', stock: 1, min: 2, unit: 'ถัง' }] },
+    cash: { month: '2026-12', received: all ? 48250 : 12600, outstanding: all ? 9300 : 3000 } }; };
+  var base = { ok: true, generatedAt: '2026-12-04 14:00' };
+  if (DEMO === 'error') return { ok: false, code: 'NOT_LINKED', message: 'บัญชี LINE นี้ยังไม่ได้ผูกกับรหัสเซลล์ค่ะ แจ้งแอดมินพีทให้เพิ่มในแท็บ Sales_Reps ได้เลยค่ะ' };
+  if (body.action === 'unlock') return body.pin === '482915' ? { ok: true, session: 'demo' }
+    : { ok: false, code: 'PIN_WRONG', left: 4, message: 'รหัส PIN ไม่ถูกต้องค่ะ เหลือโอกาสอีก 4 ครั้งค่ะ' };
+  if (DEMO === 'sales') return Object.assign(base, { role: 'sales', rep: { code: '002', name: 'บอย' }, scope: 'บิลของรหัส 002', cards: cards(false) });
+  if (DEMO === 'locked') return Object.assign(base, { role: 'sales', rep: { code: '001', name: 'พีท' }, scope: 'บิลของรหัส 001', cards: cards(false),
+    needPin: true, lock: { locked: true, minutes: 12 } });
+  if (body.session === 'demo') return Object.assign(base, { role: 'admin', rep: { code: '001', name: 'พีท' }, scope: 'ทั้งร้าน', cards: cards(true),
+    finance: { month: '2026-12', sales: 52400, cogs: 31840.5, sampleLossCost: 383.36, grossProfit: 20559.5, netProfit: 20176.14,
+      note: 'กำไรสุทธิเบื้องต้น = ยอดขายที่ยืนยัน − ต้นทุนขาย − ต้นทุนชิม/ของเสีย (ยังไม่รวมค่าใช้จ่ายอื่น)' } });
+  return Object.assign(base, { role: 'sales', rep: { code: '001', name: 'พีท' }, scope: 'บิลของรหัส 001', cards: cards(false), needPin: true, lock: { locked: false, left: 5 } });
+}
+</script>
+</body>
+</html>
