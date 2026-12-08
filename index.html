@@ -100,7 +100,7 @@
   <div class="howto" id="howto">
     <b>วิธีสั่ง</b>
     <ol>
-      <li>เลือกสินค้ากับจำนวนเป็นลังหรือแพ็ก ถ้าสั่งคละเลือกเป็นขวดได้ค่ะ</li>
+      <li>เลือกสินค้ากับจำนวนเป็นลังหรือแพ็กค่ะ ทางร้านจำหน่ายเป็นลัง แพ็ก หรือถังเท่านั้นค่ะ</li>
       <li>กด «สั่งของ» แล้วกรอกชื่อ ที่อยู่ เบอร์โทร และวันที่อยากได้ค่ะ</li>
       <li>กด «ส่งออเดอร์» ใบสั่งจะส่งเข้าแชตนี้ค่ะ</li>
       <li>บอทจะตอบยอดที่ต้องโอน จากนั้นส่งสลิปผ่านเมนู «แจ้งสลิป» ค่ะ</li>
@@ -152,26 +152,26 @@
 var CONFIG = {
   LIFF_ID: '2012918906-ojS78DT9',   // ได้จาก LINE Developers > LINE Login channel > LIFF
   OA_BASIC_ID: '@337rtcem',       // ใช้เป็นทางสำรองเมื่อเปิดนอกแอป LINE (ปุ่มเปิดแชต)
-  DELIVERY: 100,
-  PRICES_AS_OF: '2026-12-02'     // อัปเดตวันนี้เมื่อแก้ราคา บอทคิดยอดจริงจากชีตเสมอ ตัวเลขในฟอร์มเป็นแค่ยอดประมาณการ
+  API_URL: 'https://script.google.com/macros/s/AKfycbzKSve8u2zoN2gbtBz61aHulmQLM8VyG97DOj8WhZRk6z5zbKhQFLlXpL2HMc7zZPvu/exec'   // URL /exec ของ Hopsyard LINE OA (ตัวเดียวกับหน้า dashboard) ใช้ดึงราคาจากชีตผ่าน ?api=prices · ว่าง/ล้มเหลว = ไม่แสดงยอด บอทคิดยอดจริงให้ในแชต
 };
-/* ราคา (บาท) ตรงกับแท็บราคาขายและ BOTTLE_PRICES ใน Code.gs
-   label = ข้อความที่ส่งเข้าแชต ต้องตรงกับ FORM_PRODUCTS_ ใน FormOrder.gs ทุกตัวอักษร */
+/* ราคาไม่ได้เก็บในหน้านี้: ดึงจากแท็บ ราคาขาย ในชีตผ่าน ?api=prices (ลัง/แพ็ก/ถัง/ค่าส่งเท่านั้น)
+   label = ข้อความที่ส่งเข้าแชต ต้องตรงกับ FORM_PRODUCTS_ ใน Code.gs ทุกตัวอักษร */
 var PRODUCTS = [
-  { k:'fest',   kind:'beer', label:'เขียว (Festbier)',        nick:'เขียว', en:'Festbier',      color:'#3D7A5A', case:1500, bottle:160 },
-  { k:'ipa',    kind:'beer', label:'แดง (Chiangrai IPA)',    nick:'แดง',   en:'Chiangrai IPA', color:'#C45C4A', case:1800, bottle:180 },
-  { k:'blonde', kind:'beer', label:'เหลือง (Pineapple Blonde Ale)', nick:'เหลือง', en:'Blonde Ale',    color:'#D4A017', case:1700, bottle:180 },
-  { k:'peach',  kind:'can',  label:'พีช (Apple Peach Cider)',  nick:'พีช',   en:'Peach Cider', color:'#E08A6A', can:150, pack6:720, pack12:1400 },
-  { k:'mead',   kind:'can',  label:'น้ำผึ้ง (Longan Honey Mead)', nick:'น้ำผึ้ง', en:'Honey Mead', color:'#C4A35A', can:150, pack6:720, pack12:1400 }
+  { k:'fest',   code:'HY-003', kind:'beer', label:'เขียว (Festbier)',        nick:'เขียว', en:'Festbier',      color:'#3D7A5A' },
+  { k:'ipa',    code:'HY-004', kind:'beer', label:'แดง (Chiangrai IPA)',    nick:'แดง',   en:'Chiangrai IPA', color:'#C45C4A' },
+  { k:'blonde', code:'HY-005', kind:'beer', label:'เหลือง (Pineapple Blonde Ale)', nick:'เหลือง', en:'Blonde Ale',    color:'#D4A017' },
+  { k:'peach',  code:'HY-002', kind:'can',  label:'พีช (Apple Peach Cider)',  nick:'พีช',   en:'Peach Cider', color:'#E08A6A' },
+  { k:'mead',   code:'HY-001', kind:'can',  label:'น้ำผึ้ง (Longan Honey Mead)', nick:'น้ำผึ้ง', en:'Honey Mead', color:'#C4A35A' }
 ];
+var PX = null;   // ราคาจากชีต {delivery, products:[{code, case, keg, pack6, pack12, can}]} · null = ยังไม่ได้ราคา
 var UNITS = {
-  beer: [ {f:'cases', t:'ลัง'}, {f:'bottles', t:'ขวด'} ],
+  beer: [ {f:'cases', t:'ลัง'} ],
   can:  [ {f:'pack12', t:'แพ็ก 12'}, {f:'cans', t:'กระป๋อง'} ]
 };
 var MAX = 500, PACK = 12;
-var S = {};   // S[k] = { u: active unit field, cases/bottles or pack12/cans }
+var S = {};   // S[k] = { u: active unit field, cases or pack12/cans }
 PRODUCTS.forEach(function (p) {
-  S[p.k] = p.kind === 'beer' ? { u:'cases', cases:0, bottles:0 } : { u:'pack12', pack12:0, cans:0 };
+  S[p.k] = p.kind === 'beer' ? { u:'cases', cases:0 } : { u:'pack12', pack12:0, cans:0 };
 });
 
 function $(id) { return document.getElementById(id); }
@@ -181,39 +181,52 @@ function byKind(kind) { return PRODUCTS.filter(function (p) { return p.kind === 
 /* ---------- คิดยอด ---------- */
 function splitCans(n) { var a = Math.floor(n / 12), r = n - a * 12, b = Math.floor(r / 6); return { n12:a, n6:b, n1:r - b * 6 }; }
 
+function pxOf(p) {
+  if (!PX || !PX.products) return null;
+  for (var i = 0; i < PX.products.length; i++) if (PX.products[i].code === p.code) return PX.products[i];
+  return null;
+}
 function compute() {
-  var out = { beer:[], cases:0, bottles:0, subtotal:0, cans:null, any:false, lines:[] };
+  var out = { beer:[], cases:0, bottles:0, subtotal:0, cans:null, any:false, lines:[], priced:true };
   byKind('beer').forEach(function (p) {
-    var q = S[p.k], conv = Math.floor(q.bottles / PACK), rem = q.bottles % PACK, cases = q.cases + conv;
-    var amount = cases * p.case + rem * p.bottle;
-    out.beer.push({ p:p, cases:cases, bottles:rem, conv:conv, amount:amount });
-    out.cases += cases; out.bottles += rem; out.subtotal += amount;
-    if (cases) out.lines.push({ p:p, text:p.label + ': ' + cases + ' ลัง' });
-    if (rem)   out.lines.push({ p:p, text:p.label + ': ' + rem + ' ขวด' });
+    var cases = S[p.k].cases, pr = pxOf(p);
+    var amount = (pr && pr.case) ? cases * pr.case : null;
+    out.beer.push({ p:p, cases:cases, bottles:0, conv:0, amount:amount });
+    out.cases += cases;
+    if (cases) {
+      out.lines.push({ p:p, text:p.label + ': ' + cases + ' ลัง' });
+      if (amount == null) out.priced = false; else out.subtotal += amount;
+    }
   });
   var p12 = 0, loose = 0, packAmt = 0;
   byKind('can').forEach(function (p) {
-    var q = S[p.k];
-    p12 += q.pack12; loose += q.cans; packAmt += q.pack12 * p.pack12;
-    if (q.pack12) out.lines.push({ p:p, text:p.label + ': ' + q.pack12 + ' แพ็ก 12' });
-    if (q.cans)   out.lines.push({ p:p, text:p.label + ': ' + q.cans + ' กระป๋อง' });
+    var q = S[p.k], pr = pxOf(p);
+    p12 += q.pack12; loose += q.cans;
+    if (q.pack12) {
+      out.lines.push({ p:p, text:p.label + ': ' + q.pack12 + ' แพ็ก 12' });
+      if (pr && pr.pack12) packAmt += q.pack12 * pr.pack12; else out.priced = false;
+    }
+    if (q.cans) out.lines.push({ p:p, text:p.label + ': ' + q.cans + ' กระป๋อง' });
   });
   var sp = splitCans(loose);
-  var ref = byKind('can')[0];
-  var looseAmt = sp.n12 * ref.pack12 + sp.n6 * ref.pack6 + sp.n1 * ref.can;
+  var rp = pxOf(byKind('can')[0]) || {};
+  var looseAmt = 0;
+  if (loose) {
+    if (rp.pack12 && rp.pack6 && rp.can) looseAmt = sp.n12 * rp.pack12 + sp.n6 * rp.pack6 + sp.n1 * rp.can; else out.priced = false;
+  }
   out.cans = { p12:p12, loose:loose, split:sp, n12:p12 + sp.n12, n6:sp.n6, n1:sp.n1 };
   out.subtotal += packAmt + looseAmt;
   out.any = out.lines.length > 0;
-  out.delivery = out.any ? CONFIG.DELIVERY : 0;
-  out.total = out.subtotal + out.delivery;
+  out.delivery = (out.any && PX) ? (PX.delivery || 0) : 0;
+  out.total = !out.any ? 0 : ((out.priced && PX) ? out.subtotal + out.delivery : null);   // null = ยังไม่มีราคา ไม่แสดงยอด บอทคิดให้ในแชต
   return out;
 }
+function totalText(c) { return c.total == null ? 'แอดมินแจ้งยอดในแชต' : money(c.total) + ' บาท'; }
 
 function oneLine(c) {
   if (!c.any) return '';
   var parts = [];
   if (c.cases) parts.push(c.cases + ' ลัง');
-  if (c.bottles) parts.push(c.bottles + ' ขวดคละ');
   var cn = c.cans, cp = [];
   if (cn.n12) cp.push(cn.n12 + ' แพ็ก 12');
   if (cn.n6) cp.push(cn.n6 + ' แพ็ก 6');
@@ -237,8 +250,10 @@ $('cans').innerHTML = byKind('can').map(rowHtml).join('');
 
 function unitLabel(p, f) { return UNITS[p.kind].filter(function (u) { return u.f === f; })[0].t; }
 function priceHint(p) {
-  if (p.kind === 'beer') return 'ลัง ' + money(p.case);
-  return 'แพ็ก 12 ' + money(p.pack12) + ' · แพ็ก 6 ' + money(p.pack6);
+  var pr = pxOf(p);
+  if (!pr) return '';
+  if (p.kind === 'beer') return pr.case ? 'ลัง ' + money(pr.case) : '';
+  return (pr.pack12 ? 'แพ็ก 12 ' + money(pr.pack12) : '') + (pr.pack12 && pr.pack6 ? ' · ' : '') + (pr.pack6 ? 'แพ็ก 6 ' + money(pr.pack6) : '');
 }
 
 function render() {
@@ -266,12 +281,12 @@ function render() {
   });
   var one = oneLine(c);
   $('one').innerHTML = c.any ? '<b>ส่งเป็น:</b> ' + one : 'เลือกจำนวนที่ต้องการได้เลยค่ะ';
-  $('k1').textContent = c.any ? 'ยอดรวม (รวมส่ง ' + c.delivery + ')' : 'ยังไม่ได้เลือก';
-  $('v1').textContent = money(c.total) + ' บาท';
-  $('v2').textContent = money(c.total) + ' บาท';
+  $('k1').textContent = c.any ? (c.total == null ? 'ยอดรวม' : 'ยอดรวม (รวมส่ง ' + c.delivery + ')') : 'ยังไม่ได้เลือก';
+  $('v1').textContent = totalText(c);
+  $('v2').textContent = totalText(c);
   $('go1').disabled = !c.any;
   $('recapT').innerHTML = c.any ? '<b>' + one + '</b>' : '';
-  $('recapA').textContent = money(c.total) + ' บาท';
+  $('recapA').textContent = totalText(c);
 }
 
 function setQty(k, f, n) {
@@ -322,7 +337,7 @@ function buildMessage() {
   lines.push('วันที่ต้องการ: ' + thaiDate($('date').value));
   var ref = cleanRef($('ref').value);
   if (ref) lines.push('รหัสเซลล์: ' + ref);
-  lines.push('ยอดจากฟอร์ม: ' + c.total);
+  if (c.total != null) lines.push('ยอดจากฟอร์ม: ' + c.total);   // ไม่มีราคาจากชีต = ไม่ใส่บรรทัดนี้ บอทคิดยอดเอง
   return lines.join('\n');
 }
 
@@ -382,6 +397,16 @@ function initLiff() {
 }
 initLiff();
 
+// ราคาจากแท็บ ราคาขาย (อ่านอย่างเดียว) · ล้มเหลว = ไม่แสดงยอด ไม่ทำให้ส่งใบสั่งไม่ได้
+function loadPrices() {
+  if (!CONFIG.API_URL || !window.fetch) return;
+  fetch(CONFIG.API_URL + '?api=prices', { method:'POST', headers:{ 'Content-Type':'text/plain;charset=utf-8' }, body:'{}' })
+    .then(function (r) { return r.json(); })
+    .then(function (j) { if (j && j.ok && j.products) { PX = j; render(); } })
+    .catch(function (e) { console.warn('prices unavailable', e); });
+}
+loadPrices();
+
 $('go2').addEventListener('click', function () {
   if (sending) return;
   if (!compute().any) { show(1); return; }
@@ -405,7 +430,7 @@ $('go2').addEventListener('click', function () {
 
 /* ---------- เริ่ม ---------- */
 if (DEMO) {
-  S.fest.cases = 2; S.fest.bottles = 4; S.blonde.bottles = 4; S.ipa.bottles = 14; S.ipa.u = 'bottles';
+  S.fest.cases = 2; S.blonde.cases = 1; S.ipa.cases = 2;
   S.peach.pack12 = 1; S.mead.cans = 8; S.mead.u = 'cans';
   $('name').value = 'ร้านตัวอย่าง'; $('phone').value = '081-234-5678';
   $('addr').value = '99/1 ต.เวียง อ.เมือง จ.เชียงราย 57000';
