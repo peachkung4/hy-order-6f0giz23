@@ -252,8 +252,8 @@ function unitLabel(p, f) { return UNITS[p.kind].filter(function (u) { return u.f
 function priceHint(p) {
   var pr = pxOf(p);
   if (!pr) return '';
-  if (p.kind === 'beer') return pr.case ? 'ลัง ' + money(pr.case) : '';
-  return (pr.pack12 ? 'แพ็ก 12 ' + money(pr.pack12) : '') + (pr.pack12 && pr.pack6 ? ' · ' : '') + (pr.pack6 ? 'แพ็ก 6 ' + money(pr.pack6) : '');
+  if (p.kind === 'beer') return pr.case ? 'ลัง ' + money(pr.case) + ' บาท' : '';   // v24
+  return (pr.pack12 ? 'แพ็ก ' + money(pr.pack12) + ' บาท' : '') + (pr.pack12 && pr.pack6 ? ' · ' : '') + (pr.pack6 ? 'แพ็ก ' + money(pr.pack6) + ' บาท' : '');   // v24
 }
 
 function render() {
