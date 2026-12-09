@@ -127,7 +127,7 @@
     <label class="field" id="fp"><span>เบอร์โทร</span>
       <input type="tel" id="phone" inputmode="tel" autocomplete="tel" placeholder="0812345678"><div class="err">ใส่เบอร์โทร 9–10 หลักด้วยค่ะ</div></label>
     <label class="field" id="fa"><span>ที่อยู่เต็ม <em>(บ้านเลขที่ ตำบล อำเภอ จังหวัด รหัสไปรษณีย์)</em></span>
-      <textarea id="addr" autocomplete="street-address" placeholder="99/1 ต.เวียง อ.เมือง จ.เชียงราย 57000"></textarea><div class="err">ใส่ที่อยู่เต็มพร้อมรหัสไปรษณีย์ 5 หลักด้วยค่ะ</div></label>
+      <textarea id="addr" autocomplete="street-address" placeholder="99/1 ต.เวียง อ.เมือง จ.เชียงราย 57000"></textarea></label>
     <label class="field" id="fd"><span>วันที่อยากได้</span>
       <input type="date" id="date"><div class="err">เลือกวันที่ด้วยค่ะ</div></label>
     <label class="field" id="fr"><span>รหัสผู้แนะนำ <em>(ไม่บังคับ · 001–009)</em></span>
@@ -344,10 +344,9 @@ function buildMessage() {
 function validate() {
   var ok = true;
   function flag(id, bad) { $(id).classList.toggle('bad', bad); if (bad) ok = false; }
-  var phone = cleanPhone($('phone').value), addr = oneLineText($('addr').value);
   flag('fn', !oneLineText($('name').value));
-  flag('fp', !/^0\d{8,9}$/.test(phone));
-  flag('fa', addr.length < 12 || !/(^|\D)[1-9]\d{4}(\D|$)/.test(addr));
+  flag('fp', !String($('phone').value || '').trim());
+  flag('fa', !oneLineText($('addr').value));
   flag('fd', !/^\d{4}-\d{2}-\d{2}$/.test($('date').value));
   flag('fr', !!$('ref').value.trim() && !cleanRef($('ref').value));
   if (!ok) { var first = document.querySelector('#f .bad'); if (first) first.scrollIntoView({ block:'center' }); }
