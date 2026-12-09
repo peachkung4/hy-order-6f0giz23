@@ -2,8 +2,13 @@
  * Hopsyard — ร่างโมดูลเสริม (DRAFT, ยังไม่ใช่ Production)
  * โมดูล: เครดิตเทอม B2B (7/15 วัน) + แจ้งเตือนสต็อกต่ำ
  * มาตรฐาน v33: 1 ลัง = 1 โหล = 12 ชิ้น ทุกรุ่น / ค่าส่งเย็น 100 บาท/ลัง
- * ห้ามวางทับ/แก้ รหัส.gs — ไฟล์นี้เป็นไฟล์แยก ใช้ชื่อฟังก์ชันลงท้าย _ ลดชน namespace
- * เปิดใช้จริงไม่ก่อน 16 ธ.ค. 2026 (ดู SETUP_CHECKLIST.md)
+ * ห้ามวางทับ/แก้ รหัส.gs / V124.gs — ไฟล์นี้เป็นไฟล์แยก ใช้ชื่อฟังก์ชันลงท้าย _ ลดชน namespace
+ * เปิดใช้จริงไม่ก่อน 16 ธ.ค. 2026 เวลา 09:00 น. (ดู SETUP_CHECKLIST.md)
+ *
+ * สต็อก: "ไม่สร้างแท็บ Stock ใหม่" — ดึงยอดคงเหลือจากแท็บสินค้า/สต็อกหลักที่มีอยู่แล้วของ Hopsyard
+ *   ตั้งชื่อแท็บและหัวคอลัมน์ใน HY_NEXT.STOCK_SHEET / STOCK_COLS ให้ตรงกับชีตจริง (ตอนนี้เป็นค่าสมมติ)
+ *   ยอดคงเหลือต้องเป็น "ชิ้น" — ถ้าแท็บจริงเก็บเป็นลัง ให้แก้ STOCK_UNIT เป็น 'crate' (คูณ 12 ให้อัตโนมัติ)
+ * ตัวแทนขาย: บิลเครดิต B2B ผูกรหัส 001–009 จากแท็บ Sales_Reps (ตรวจตอนออกบิล)
  */
 var HY_NEXT = {
   PIECES_PER_CRATE: 12,
@@ -12,10 +17,16 @@ var HY_NEXT = {
   REMIND_BEFORE_DAYS: 2,          // เตือนล่วงหน้า N วันก่อนครบกำหนด
   DEFAULT_LOW_STOCK_CRATES: 5,    // เกณฑ์ default (ลัง) ถ้ารุ่นนั้นไม่ได้ตั้งเอง
   TZ: 'Asia/Bangkok',
-  GO_LIVE: '2026-12-16',
+  GO_LIVE: '2026-12-16T09:00:00+07:00',   // ห้ามติดตั้ง trigger ก่อนเวลานี้
   SHEET_ACCOUNTS: 'Credit_Accounts',
   SHEET_BILLS: 'Credit_Bills',
-  SHEET_STOCK: 'Stock'
+  SHEET_REPS: 'Sales_Reps',               // ต้องมีหัวคอลัมน์ RepId (001–009) — ตรวจกับชีตจริง
+  REP_ID_COL: 'RepId',
+  // แท็บสต็อกหลักที่มีอยู่แล้ว (ค่าสมมติ — แก้ให้ตรงชีตจริง)
+  STOCK_SHEET: 'Stock',
+  STOCK_UNIT: 'piece',                    // 'piece' | 'crate'
+  STOCK_COLS: { model: 'Model', name: 'Name', onHand: 'OnHand', lowCrates: 'LowStockCrates' }
+  // LowStockCrates เป็นคอลัมน์ทางเลือก — ถ้าไม่มีในแท็บจริง ใช้ DEFAULT_LOW_STOCK_CRATES
 };
 
 /* ---------- ยูทิลิตี้ ---------- */
@@ -56,18 +67,28 @@ function calcBillAmount_(crates, pricePerCrate, coldShip) {
   return crates * pricePerCrate + (coldShip ? crates * HY_NEXT.COLD_SHIP_PER_CRATE : 0);
 }
 
+/** รหัสตัวแทนขายต้องอยู่ในช่วง 001–009 และมีอยู่จริงในแท็บ Sales_Reps */
+function validateRepId_(repId) {
+  var id = String(repId == null ? '' : repId).trim();
+  if (!/^00[1-9]$/.test(id)) throw new Error('RepId ต้องเป็น 001–009 (ได้รับ "' + id + '")');
+  var found = hyNextRows_(HY_NEXT.SHEET_REPS).some(function (r) { return String(r[HY_NEXT.REP_ID_COL]).trim() === id; });
+  if (!found) throw new Error('ไม่พบ RepId ' + id + ' ในแท็บ ' + HY_NEXT.SHEET_REPS);
+  return id;
+}
+
 /** เรียกตอนออกบิลเครดิตใหม่ → เพิ่มแถวใน Credit_Bills พร้อมคำนวณ DueDate */
 function createCreditBill_(orderId, customerId, crates, pricePerCrate, coldShip) {
   var acc = hyNextRows_(HY_NEXT.SHEET_ACCOUNTS).filter(function (a) {
     return String(a.CustomerId) === String(customerId) && a.Active === true;
   })[0];
   if (!acc) throw new Error('ลูกค้า ' + customerId + ' ไม่มีเครดิต/ปิดใช้งาน');
+  var repId = validateRepId_(acc.RepId);   // ผูกบิลกับตัวแทนขาย 001–009
   var issue = hyNextToday_(), due = calcDueDate_(issue, acc.TermDays);
   var amount = calcBillAmount_(crates, pricePerCrate, coldShip);
   var billId = 'CB' + Utilities.formatDate(issue, HY_NEXT.TZ, 'yyMMdd') + '-' + orderId;
   hyNextSheet_(HY_NEXT.SHEET_BILLS).appendRow(
-    [billId, orderId, customerId, hyNextFmt_(issue), acc.TermDays, hyNextFmt_(due), amount, false, '', 'OPEN', '']);
-  return { billId: billId, due: hyNextFmt_(due), amount: amount };
+    [billId, orderId, customerId, hyNextFmt_(issue), acc.TermDays, hyNextFmt_(due), amount, false, '', 'OPEN', '', repId]);
+  return { billId: billId, due: hyNextFmt_(due), amount: amount, repId: repId };
 }
 
 /** รันรายวันด้วย Time trigger (08:00) — เตือนบิลใกล้ครบ/เกินกำหนด */
@@ -81,7 +102,7 @@ function dailyCreditCheck_() {
     if (!st) return;
     if (b.LastReminded && hyNextFmt_(new Date(b.LastReminded)) === hyNextFmt_(today)) return; // กันเตือนซ้ำวันเดียวกัน
     msgs.push((st === 'OVERDUE' ? '🔴 เกินกำหนด ' + (-diff) + ' วัน' : '🟡 ครบใน ' + diff + ' วัน') +
-      ' | บิล ' + b.BillId + ' | ลูกค้า ' + b.CustomerId + ' | ' + b.Amount + ' บาท | due ' + hyNextFmt_(due));
+      ' | บิล ' + b.BillId + ' | ลูกค้า ' + b.CustomerId + ' | ตัวแทน ' + (b.RepId || '-') + ' | ' + b.Amount + ' บาท | due ' + hyNextFmt_(due));
     sh.getRange(b._row, 10).setValue(st);
     sh.getRange(b._row, 11).setValue(hyNextFmt_(today));
   });
@@ -94,18 +115,28 @@ function piecesToCrates_(pieces) {
   return { crates: Math.floor(pieces / HY_NEXT.PIECES_PER_CRATE), loose: pieces % HY_NEXT.PIECES_PER_CRATE };
 }
 
-/** Stock: Model | Name | OnHandPieces | LowStockCrates | LastAlerted — สต็อกเก็บเป็น "ชิ้น" เสมอ */
+/** อ่านแท็บสต็อกหลักตาม STOCK_COLS (ไม่แก้ชีต) — คืนยอดเป็น "ชิ้น" เสมอ */
+function readMainStock_() {
+  var C = HY_NEXT.STOCK_COLS;
+  return hyNextRows_(HY_NEXT.STOCK_SHEET).filter(function (r) { return r[C.model] !== '' && r[C.model] != null; })
+    .map(function (r) {
+      var n = Number(r[C.onHand]) || 0;
+      return { model: r[C.model], name: r[C.name] || '', pieces: HY_NEXT.STOCK_UNIT === 'crate' ? n * HY_NEXT.PIECES_PER_CRATE : n,
+               lowCrates: Number(r[C.lowCrates]) || HY_NEXT.DEFAULT_LOW_STOCK_CRATES };
+    });
+}
+
+/** เช็กสต็อกต่ำ; กันเตือนซ้ำรายวันด้วย ScriptProperties (ไม่ต้องเพิ่มคอลัมน์ในแท็บหลัก) */
 function lowStockCheck_() {
-  var sh = hyNextSheet_(HY_NEXT.SHEET_STOCK), today = hyNextFmt_(hyNextToday_()), msgs = [];
-  hyNextRows_(HY_NEXT.SHEET_STOCK).forEach(function (s) {
-    var limit = Number(s.LowStockCrates) || HY_NEXT.DEFAULT_LOW_STOCK_CRATES;
-    var pcs = Number(s.OnHandPieces) || 0;
-    if (pcs >= limit * HY_NEXT.PIECES_PER_CRATE) return;
-    if (s.LastAlerted && hyNextFmt_(new Date(s.LastAlerted)) === today) return;
-    var c = piecesToCrates_(pcs);
-    msgs.push('⚠️ ' + s.Model + ' ' + (s.Name || '') + ' เหลือ ' + c.crates + ' ลัง ' + c.loose +
-      ' ชิ้น (' + pcs + ' ชิ้น) < เกณฑ์ ' + limit + ' ลัง');
-    sh.getRange(s._row, 5).setValue(today);
+  var props = PropertiesService.getScriptProperties(), today = hyNextFmt_(hyNextToday_()), msgs = [];
+  readMainStock_().forEach(function (s) {
+    if (s.pieces >= s.lowCrates * HY_NEXT.PIECES_PER_CRATE) return;
+    var key = 'LOWSTOCK_ALERTED_' + s.model;
+    if (props.getProperty(key) === today) return;
+    var c = piecesToCrates_(s.pieces);
+    msgs.push('⚠️ ' + s.model + ' ' + s.name + ' เหลือ ' + c.crates + ' ลัง ' + c.loose +
+      ' ชิ้น (' + s.pieces + ' ชิ้น) < เกณฑ์ ' + s.lowCrates + ' ลัง');
+    props.setProperty(key, today);
   });
   if (msgs.length) notifyAdmin_('📦 สต็อกต่ำ\n' + msgs.join('\n'));
   return msgs.length;
@@ -127,10 +158,10 @@ function notifyAdmin_(text) {
   return res.getResponseCode() === 200;
 }
 
-/** ติดตั้ง trigger รายวัน — รันมือครั้งเดียว "หลัง" 16 ธ.ค. 2026 เท่านั้น */
+/** ติดตั้ง trigger รายวัน — รันมือครั้งเดียว ตั้งแต่ 16 ธ.ค. 2026 09:00 น. เป็นต้นไป */
 function installDailyTriggers_() {
-  if (hyNextFmt_(hyNextToday_()) < HY_NEXT.GO_LIVE)
-    throw new Error('ยังไม่ถึงวันเปิดใช้ (' + HY_NEXT.GO_LIVE + ')');
+  if (Date.now() < new Date(HY_NEXT.GO_LIVE).getTime())
+    throw new Error('ยังไม่ถึงเวลาเปิดใช้ (' + HY_NEXT.GO_LIVE + ')');
   ['dailyCreditCheck_', 'lowStockCheck_'].forEach(function (fn) {
     ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === fn) ScriptApp.deleteTrigger(t); });
     ScriptApp.newTrigger(fn).timeBased().everyDays(1).atHour(8).inTimezone(HY_NEXT.TZ).create();
