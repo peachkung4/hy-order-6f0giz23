@@ -21,6 +21,9 @@ var BOY_NEXT = {
   QUIET_START_HOUR: 21,                       // ไม่ส่งอัตโนมัติ 21:00–08:00 (ค้างไว้ส่งตอนเช้า)
   QUIET_END_HOUR: 8,
   MAX_ITEMS_PER_MSG: 10,
+  // false (ค่าเริ่มต้น) = ไม่ยิง Grok: สุ่มข้อความจากชุดตัวอย่างตามระดับ แล้วแทรกบิล/รายละเอียด — ประหยัดโทเคน/โควตา Grok หลัก
+  // true = ให้ Grok เขียนข้อความ (มีตรวจคำต้องห้าม + สำรอง)
+  USE_GROK_FOR_NAGGER: false,
 
   // --- แหล่งข้อมูลรายการ/บิล (ค่าสมมติ — แก้ให้ตรงชีตจริง) ---
   SHEET_ORDERS: 'Orders',
@@ -123,15 +126,15 @@ function boyViolations_(text, level) {
   return v;
 }
 
-/** ข้อความสำรองเมื่อ Grok ใช้ไม่ได้/ไม่ผ่านการตรวจ — ใช้ตัวอย่างจริงหมุนตามวัน + แนบรายละเอียด */
+/** ข้อความจากชุดตัวอย่างจริง: สุ่มตามระดับ แล้วแทรกชื่อบิล/รายละเอียดต่อท้าย — ใช้เมื่อปิด Grok หรือ Grok ใช้ไม่ได้ */
 function boyFallback_(level, detail) {
-  var list = BOY_EXAMPLES[level], day = Math.floor(Date.now() / 86400000);
-  var base = list[day % list.length];
-  return detail ? base + '\n(' + detail + ')' : base;
+  var list = BOY_EXAMPLES[level], base = list[Math.floor(Math.random() * list.length)];
+  return detail ? base + '\n📌 ' + detail : base;
 }
 
 /** สร้างข้อความตามระดับ: เรียก Grok → ตรวจ → ลองใหม่ 1 ครั้งพร้อมบอกข้อผิดพลาด → ไม่ผ่านใช้ข้อความสำรอง */
 function boyGenerateMessage_(level, detail) {
+  if (!BOY_NEXT.USE_GROK_FOR_NAGGER) return boyFallback_(level, detail);   // ไม่ยิง Grok
   var system = boySystemPrompt_(level);
   var user = 'รายละเอียดงานที่ต้องตาม: ' + (detail ? detail : '(ไม่มี — ตามงานค้างโดยรวม)') + '\nเขียนข้อความตามระดับ ' + level + ' ได้เลย';
   try {

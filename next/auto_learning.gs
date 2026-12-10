@@ -20,6 +20,10 @@ var LEARN_NEXT = {
   KB_SHEET: 'Knowledge_Base',
   // ตั้งชื่อหัวคอลัมน์เองเมื่อจับคู่อัตโนมัติไม่ได้ เช่น { id: 'รหัส', question: ['Keywords'], answer: 'Answer', active: 'Active' }
   KB_COLS: {},
+  // รูปแบบคอลัมน์คำถามของ Knowledge_Base: 'KEYWORDS' = คำสำคัญสั้นๆ คั่น , (ให้ฟังก์ชันค้นหาเดิมของ Grok.gs จับคู่ได้) | 'SENTENCE' = ประโยคคำถามเต็ม
+  KB_QUESTION_MODE: 'KEYWORDS',
+  MAX_KEYWORDS: 8,
+  MAX_KEYWORD_LEN: 25,
   KB_ALIASES: {   // เทียบแบบตัวพิมพ์เล็ก ตัดช่องว่าง/ขีด/ขีดล่าง
     id: ['id', 'kbid', 'no', 'code', 'รหัส', 'รหัสแถว', 'รหัสหมวดหมู่', 'รหัสคำถาม'],
     question: ['question', 'q', 'keywords', 'keyword', 'คำถาม', 'คีย์เวิร์ด', 'คำค้น'],
@@ -32,6 +36,8 @@ var LEARN_NEXT = {
   DEFAULT_CATEGORY: 'LEARNED',                   // ใช้เฉพาะถ้าชีตมีคอลัมน์หมวดหมู่แยกจากรหัส
 
   CACHE_PREFIX: 'LEARN_CUST_',
+  LAST_USER_KEY: 'LEARN_LAST_CUSTOMER',          // userId ลูกค้ารายล่าสุดที่ทักเข้ามา (ใช้กับ #ตอบล่าสุด)
+  LINE_ID_RE: /^[UCR][0-9a-f]{32}$/,             // รูปแบบ userId/groupId/roomId ของ LINE
   CACHE_TTL_SEC: 21600,                          // เก็บข้อความลูกค้าล่าสุดไว้รอแอดมินตอบ 6 ชม. (สูงสุดของ CacheService)
   MAX_CUSTOMER_MSGS: 3,                          // รวมข้อความลูกค้าล่าสุดกี่ข้อความต่อคู่
   MAX_TEXT_LEN: 500,
@@ -48,23 +54,45 @@ var LEARN_NEXT = {
   CALL_GROK: null    // LEARN_NEXT.CALL_GROK = function (system, user) { return {code, body, text}; }
 };
 
-var LEARN_DISTILL_PROMPT = [
-  'คุณคือผู้ช่วยสร้างฐานความรู้ของร้านเบียร์ Hopsyard',
-  'ได้รับคู่ [ข้อความลูกค้า] / [แอดมินตอบ] หลายแถว ให้กลั่นแต่ละแถวเป็นคู่ Q&A สั้นๆ ที่เป็นกลางและใช้ซ้ำกับลูกค้าคนอื่นได้',
-  '',
-  'กติกา:',
-  '- ตัดคำฟุ่มเฟือย คำทักทาย ชื่อลูกค้า เบอร์โทร ที่อยู่ เลขบิล ออกทั้งหมด',
-  '- q = คำถามทั่วไปแบบกลาง ๆ (ไม่อ้างถึงลูกค้าคนใดคนหนึ่ง)',
-  '- a = คำตอบที่สรุปจากที่แอดมินตอบเท่านั้น ห้ามเติมตัวเลข เงื่อนไข หรือข้อเท็จจริงที่แอดมินไม่ได้พูด',
-  '- ถ้าแถวนั้นไม่มีความรู้ที่ใช้ซ้ำได้ (ทักทาย คุยเล่น เรื่องเฉพาะออเดอร์เดียว นัดหมายส่วนตัว) ให้ใส่ "skip": true',
-  '',
-  'ตัวอย่าง',
-  'Input: ลูกค้าถาม "สั่ง 2 ลังค่าส่งเท่าไหร่ครับ" / แอดมินตอบ "ค่าส่งเย็นลังละ 100 ครับ 2 ลังก็ 200 รวมค่าเบียร์ได้เลย"',
-  'Output: {"row": <เลขแถว>, "q": "ค่าจัดส่งเบียร์คิดยังไง", "a": "ค่าจัดส่งแบบควบคุมความเย็น (แช่เย็น) คิด 100 บาท ต่อ 1 ลัง ทุกรุ่นครับ"}',
-  '',
-  'รูปแบบผลลัพธ์: JSON array อย่างเดียว ไม่มีข้อความอื่น ไม่มี code fence — [{"row": 12, "q": "...", "a": "..."}, {"row": 13, "skip": true}]',
-  'ต้องมีสมาชิกครบทุกแถวที่ได้รับ ใช้ค่า row ตามที่ให้มาเท่านั้น'
-].join('\n');
+var LEARN_EXAMPLE_INPUT = 'ลูกค้าถาม "สั่ง 2 ลังค่าส่งเท่าไหร่ครับ" / แอดมินตอบ "ค่าส่งเย็นลังละ 100 ครับ 2 ลังก็ 200 รวมค่าเบียร์ได้เลย"';
+var LEARN_EXAMPLE_A = 'ค่าจัดส่งแบบควบคุมความเย็น (แช่เย็น) คิด 100 บาท ต่อ 1 ลัง ทุกรุ่นครับ';
+
+/** Prompt กลั่นความรู้ — รูปแบบ q ขึ้นกับ LEARN_NEXT.KB_QUESTION_MODE (KEYWORDS | SENTENCE) */
+function learnDistillPrompt_() {
+  var kw = LEARN_NEXT.KB_QUESTION_MODE !== 'SENTENCE';
+  return [
+    'คุณคือผู้ช่วยสร้างฐานความรู้ของร้านเบียร์ Hopsyard',
+    'ได้รับคู่ [ข้อความลูกค้า] / [แอดมินตอบ] หลายแถว ให้กลั่นแต่ละแถวเป็นคู่ Q&A สั้นๆ ที่เป็นกลางและใช้ซ้ำกับลูกค้าคนอื่นได้',
+    '',
+    'กติกา:',
+    '- ตัดคำฟุ่มเฟือย คำทักทาย ชื่อลูกค้า เบอร์โทร ที่อยู่ เลขบิล ออกทั้งหมด',
+    kw
+      ? '- q = คำสำคัญ/คีย์เวิร์ดสั้นๆ 3–' + LEARN_NEXT.MAX_KEYWORDS + ' คำ คั่นด้วยเครื่องหมายจุลภาค (,) ไม่ใช่ประโยคคำถาม ใช้คำที่ลูกค้าพิมพ์จริงและเป็นไปได้ที่จะปรากฏในข้อความลูกค้า (รวมคำพ้อง/คำเรียกอื่น) แต่ละคำสั้นไม่เกิน ' + LEARN_NEXT.MAX_KEYWORD_LEN + ' ตัวอักษร ไม่ใส่คำกว้างเกินไปอย่าง "เท่าไหร่" "ยังไง" "ครับ" ไม่อ้างถึงลูกค้าคนใดคนหนึ่ง'
+      : '- q = คำถามทั่วไปแบบกลาง ๆ (ไม่อ้างถึงลูกค้าคนใดคนหนึ่ง)',
+    '- a = คำตอบที่สรุปจากที่แอดมินตอบเท่านั้น ห้ามเติมตัวเลข เงื่อนไข หรือข้อเท็จจริงที่แอดมินไม่ได้พูด',
+    '- ถ้าแถวนั้นไม่มีความรู้ที่ใช้ซ้ำได้ (ทักทาย คุยเล่น เรื่องเฉพาะออเดอร์เดียว นัดหมายส่วนตัว) ให้ใส่ "skip": true',
+    '',
+    'ตัวอย่าง',
+    'Input: ' + LEARN_EXAMPLE_INPUT,
+    'Output: ' + JSON.stringify({ row: '<เลขแถว>', q: kw ? 'ค่าส่ง,ค่าจัดส่ง,ส่งเย็น,แช่เย็น,ค่าส่งเบียร์' : 'ค่าจัดส่งเบียร์คิดยังไง', a: LEARN_EXAMPLE_A }),
+    '',
+    'รูปแบบผลลัพธ์: JSON array อย่างเดียว ไม่มีข้อความอื่น ไม่มี code fence — [{"row": 12, "q": "...", "a": "..."}, {"row": 13, "skip": true}]',
+    'ต้องมีสมาชิกครบทุกแถวที่ได้รับ ใช้ค่า row ตามที่ให้มาเท่านั้น'
+  ].join('\n');
+}
+
+/** ทำ q ให้ตรงโหมด: KEYWORDS → ตัดซ้ำ/ว่าง/ยาวเกิน จำกัดจำนวน คั่นด้วย "," (ไม่เว้นวรรค); SENTENCE → trim */
+function learnNormalizeQ_(q) {
+  q = String(q == null ? '' : q);
+  if (LEARN_NEXT.KB_QUESTION_MODE === 'SENTENCE') return q.trim();
+  var seen = {}, out = [];
+  q.split(/[,，、;\n]+/).forEach(function (k) {
+    k = k.trim().toLowerCase();
+    if (!k || k.length > LEARN_NEXT.MAX_KEYWORD_LEN || seen[k]) return;
+    seen[k] = true; out.push(k);
+  });
+  return out.slice(0, LEARN_NEXT.MAX_KEYWORDS).join(',');
+}
 
 /* ---------- ยูทิลิตี้ ---------- */
 function learnNorm_(s) { return String(s == null ? '' : s).toLowerCase().replace(/[\s_\-]+/g, ''); }
@@ -101,6 +129,7 @@ function learnRememberCustomerMsg_(userId, text) {
   try { list = JSON.parse(cache.get(key) || '[]'); } catch (e) { list = []; }
   list.push(t);
   cache.put(key, JSON.stringify(list.slice(-LEARN_NEXT.MAX_CUSTOMER_MSGS)), LEARN_NEXT.CACHE_TTL_SEC);
+  cache.put(LEARN_NEXT.LAST_USER_KEY, String(userId), LEARN_NEXT.CACHE_TTL_SEC);
   return true;
 }
 
@@ -150,13 +179,18 @@ function learnParseJsonArray_(text) {
 }
 
 function learnPush_(text) {
-  var p = PropertiesService.getScriptProperties(), token = p.getProperty(LEARN_NEXT.TOKEN_PROP), to = '';
+  var p = PropertiesService.getScriptProperties(), to = '';
   LEARN_NEXT.TARGET_PROPS.forEach(function (k) { if (!to) to = p.getProperty(k) || ''; });
-  if (!token || !to) { Logger.log('[learn DRY-RUN] ' + text); return false; }
+  return learnPushTo_(to, text);
+}
+/** push ไปปลายทางที่ระบุ — คืน true เฉพาะส่งสำเร็จจริง; ไม่มี token/ปลายทาง = dry-run (log) คืน false */
+function learnPushTo_(to, text) {
+  var token = PropertiesService.getScriptProperties().getProperty(LEARN_NEXT.TOKEN_PROP);
+  if (!token || !to) { Logger.log('[learn DRY-RUN -> ' + to + '] ' + text); return false; }
   var res = UrlFetchApp.fetch('https://api.line.me/v2/bot/message/push', {
     method: 'post', contentType: 'application/json', muteHttpExceptions: true,
     headers: { Authorization: 'Bearer ' + token },
-    payload: JSON.stringify({ to: to, messages: [{ type: 'text', text: text }] })
+    payload: JSON.stringify({ to: to, messages: [{ type: 'text', text: String(text).slice(0, 4900) }] })
   });
   return res.getResponseCode() === 200;
 }
@@ -182,7 +216,7 @@ function dailyKnowledgeDigest_() {
   todo = todo.slice(0, LEARN_NEXT.MAX_BATCH);
   var blocks = [], ignored = 0, done = 0;
   if (todo.length) {
-    var res = learnCallGrok_(LEARN_DISTILL_PROMPT, JSON.stringify(todo.map(function (t) {
+    var res = learnCallGrok_(learnDistillPrompt_(), JSON.stringify(todo.map(function (t) {
       return { row: t.row, customer: t.customer, admin: t.admin };
     })));
     if (res.code !== 200) throw new Error('Grok ตอบ HTTP ' + res.code + ' — คงสถานะ PENDING ไว้ ลองใหม่รอบหน้า');
@@ -191,7 +225,7 @@ function dailyKnowledgeDigest_() {
     todo.forEach(function (t) {
       var o = byRow[t.row];
       if (!o) return;                                                      // Grok ไม่ตอบแถวนี้ → ค้าง PENDING รอบหน้า
-      var q = String(o.q || '').trim(), a = String(o.a || '').trim();
+      var q = learnNormalizeQ_(o.q), a = String(o.a || '').trim();
       if (o.skip === true || !q || !a) { sh.getRange(t.row, 7).setValue('IGNORED'); ignored++; return; }
       sh.getRange(t.row, 5, 1, 2).setValues([[q, a]]);
       blocks.push('แถว ' + t.row + '\nQ: ' + q + '\nA: ' + a + '\n→ #จำ ' + t.row + '  |  #ลบทิ้ง ' + t.row);
@@ -246,15 +280,36 @@ function kbNextId_(ids) {
   return best.prefix === '' ? Number(num) : best.prefix + num;
 }
 
-/** อ่านอย่างเดียว: แสดงผลการจับคู่คอลัมน์ + รหัสถัดไป ใช้ตรวจก่อนเปิดใช้จริง */
+/** ดูแถวบนๆ ของ KB ว่าคอลัมน์คำถามใช้คีย์เวิร์ด (a,b,c) หรือประโยคเต็ม → {style, samples} */
+function kbSampleStyle_(body, qCols) {
+  var samples = [], kw = 0, sent = 0;
+  body.forEach(function (r) {
+    if (samples.length >= 5 || LEARN_NEXT.KB_CFG_KEYS.indexOf(String(r[0]).trim()) >= 0) return;
+    var v = String(r[qCols[0]] == null ? '' : r[qCols[0]]).trim();
+    if (!v) return;
+    samples.push(v);
+    var parts = v.split(/[,，]/).map(function (x) { return x.trim(); });
+    var short = parts.every(function (x) { return x.length <= LEARN_NEXT.MAX_KEYWORD_LEN; });
+    // มีจุลภาคและทุกคำสั้น = คีย์เวิร์ด; คำเดียวสั้นๆ ไม่มีช่องว่าง (เช่น "ราคา") ก็นับเป็นคีย์เวิร์ดที่มีคำเดียว
+    if (short && (v.indexOf(',') >= 0 || (v.length <= 12 && !/\s/.test(v)))) kw++; else sent++;
+  });
+  return { style: !samples.length ? 'UNKNOWN' : kw > sent ? 'KEYWORDS' : sent > kw ? 'SENTENCE' : 'MIXED', samples: samples };
+}
+
+/** อ่านอย่างเดียว: แสดงผลการจับคู่คอลัมน์ + รหัสถัดไป + ตัวอย่างข้อมูลแถวบนๆ (คีย์เวิร์ดหรือประโยคเต็ม) ใช้ตรวจก่อนเปิดใช้จริง */
 function kbSchemaReport_() {
   var sh = SpreadsheetApp.getActive().getSheetByName(LEARN_NEXT.KB_SHEET);
   if (!sh) throw new Error('ไม่พบแท็บ ' + LEARN_NEXT.KB_SHEET);
-  var vals = sh.getDataRange().getValues(), head = vals[0], c = kbDetectColumns_(head);
+  var vals = sh.getDataRange().getValues(), head = vals[0], c = kbDetectColumns_(head), body = vals.slice(1);
   var name = function (i) { return i < 0 ? '(ไม่มี)' : 'คอลัมน์ ' + (i + 1) + ' "' + head[i] + '"'; };
+  var st = kbSampleStyle_(body, c.question), mode = LEARN_NEXT.KB_QUESTION_MODE;
   var rep = 'ID: ' + name(c.id) + '\nคำถาม/คีย์เวิร์ด: ' + c.question.map(name).join(', ') + '\nคำตอบ: ' + name(c.answer) +
     '\nActive: ' + name(c.active) + '\nหมวดหมู่: ' + name(c.category) +
-    (c.id >= 0 ? '\nรหัสแถวถัดไป: ' + kbNextId_(vals.slice(1).map(function (r) { return r[c.id]; })) : '');
+    (c.id >= 0 ? '\nรหัสแถวถัดไป: ' + kbNextId_(body.map(function (r) { return r[c.id]; })) : '') +
+    '\nรูปแบบคอลัมน์คำถามที่พบ: ' + st.style + ' (ตั้งค่า KB_QUESTION_MODE = ' + mode + ')' +
+    (st.samples.length ? '\nตัวอย่าง:\n' + st.samples.map(function (x) { return ' - ' + x.slice(0, 60); }).join('\n') : '');
+  if ((st.style === 'KEYWORDS' || st.style === 'SENTENCE') && st.style !== mode)
+    rep += '\n⚠️ รูปแบบในชีต (' + st.style + ') ไม่ตรงกับ KB_QUESTION_MODE (' + mode + ') — ปรับ LEARN_NEXT.KB_QUESTION_MODE ให้ตรงก่อนกด #จำ';
   Logger.log(rep);
   return rep;
 }
@@ -287,8 +342,40 @@ function learnParseRows_(arg) {
   return ok ? rows : null;
 }
 
-/** คืน string ถ้าเป็นคำสั่ง #จำ / #ลบทิ้ง, null ถ้าไม่ใช่ — isAdmin ใช้ตัวเช็กเดิมใน V124.gs */
+/** #ตอบล่าสุด [ข้อความ] / #ตอบ [userId] [ข้อความ] → {userId ('' = ลูกค้าล่าสุด), message} หรือ null */
+function learnParseReplyCommand_(text) {
+  var t = String(text || '').trim(), m = /^#ตอบล่าสุด(?:\s+([\s\S]*))?$/.exec(t);
+  if (m) return { userId: '', message: (m[1] || '').trim() };
+  m = /^#ตอบ(?:\s+(\S+)(?:\s+([\s\S]*))?)?$/.exec(t);
+  return m ? { userId: m[1] || '(none)', message: (m[2] || '').trim() } : null;
+}
+
+/**
+ * บอทส่งข้อความแทนแอดมินผ่าน LINE Push แล้วบันทึกคู่ [ลูกค้า + ตอบ] ลงคิวทันที
+ * (ใช้แทนการตอบใน LINE OA Manager ที่ Webhook ไม่ส่ง Event ฝั่งแอดมินกลับมา)
+ * บันทึกเฉพาะเมื่อส่งสำเร็จจริง; ส่งแล้วแต่ไม่มีข้อความลูกค้าให้จับคู่ = ส่งอย่างเดียว ไม่ลงคิว
+ */
+function learnAdminReply_(userId, message) {
+  var last = userId === '';
+  if (last) userId = CacheService.getScriptCache().get(LEARN_NEXT.LAST_USER_KEY) || '';
+  if (last && !userId) return 'ไม่มีลูกค้ารายล่าสุดใน Cache (หมดอายุ/ยังไม่มีใครทัก) — ใช้ #ตอบ [userId] [ข้อความ] แทน';
+  if (!LEARN_NEXT.LINE_ID_RE.test(userId)) return 'userId ไม่ถูกต้อง — ใช้แบบนี้: #ตอบ [userId] [ข้อความ] หรือ #ตอบล่าสุด [ข้อความ]';
+  if (!message) return 'ยังไม่มีข้อความ — ใช้แบบนี้: ' + (last ? '#ตอบล่าสุด [ข้อความ]' : '#ตอบ ' + userId + ' [ข้อความ]');
+  if (!learnPushTo_(userId, message)) return 'ส่งไม่สำเร็จ (ยังไม่ได้ตั้ง ' + LEARN_NEXT.TOKEN_PROP + ' หรือ LINE ปฏิเสธ) — ไม่ได้บันทึกคู่';
+  var lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    if (!learnRecordAdminReply_(userId, message)) return 'ส่งให้ลูกค้าแล้ว ✅ แต่ไม่ได้บันทึกคู่ (ไม่มีข้อความลูกค้ารอจับคู่ หรือข้อความสั้นกว่า ' + LEARN_NEXT.MIN_REPLY_LEN + ' ตัวอักษร)';
+    return 'ส่งให้ลูกค้าแล้ว ✅ และบันทึกคู่ลง ' + LEARN_NEXT.QUEUE_SHEET + ' แถว ' + learnQueueSheet_().getLastRow() + ' (PENDING)';
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** คืน string ถ้าเป็นคำสั่ง #ตอบ / #ตอบล่าสุด / #จำ / #ลบทิ้ง, null ถ้าไม่ใช่ — isAdmin ใช้ตัวเช็กเดิมใน V124.gs */
 function handleLearningAdminCommand_(text, isAdmin) {
+  var rp = learnParseReplyCommand_(text);
+  if (rp) return isAdmin ? learnAdminReply_(rp.userId, rp.message) : 'คำสั่งนี้ใช้ได้เฉพาะแอดมิน';
   var m = /^(#จำ|#ลบทิ้ง)(?:\s+([\s\S]*))?$/.exec(String(text || '').trim());
   if (!m) return null;
   if (!isAdmin) return 'คำสั่งนี้ใช้ได้เฉพาะแอดมิน';
